@@ -173,6 +173,14 @@
       box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.88), 0 0 40px rgba(245, 158, 11, 0.12);
     }
 
+    /* Private Crossed-Out Card Marker (Local Device Only) */
+    .card-crossed {
+      opacity: 0.35 !important;
+      filter: grayscale(0.85);
+      text-decoration: line-through;
+      border-style: dashed !important;
+    }
+
     /* Custom Scrollbar */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: #0f121b; }
@@ -309,20 +317,26 @@
       <p id="my-uid-display" class="mt-4 text-[10px] text-gray-500 text-center break-all"></p>
     </div>
 
-    <!-- SUB-VIEW B: PHÒNG CHỜ (WAITING LOBBY) -->
+    <!-- SUB-VIEW B: PHÒNG CHỜ -->
     <div id="lobby-room" class="hidden w-full max-w-4xl bg-zinc-950/95 border border-amber-500/25 rounded-3xl shadow-2xl p-4 sm:p-7 backdrop-blur-md">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
         <div>
           <p class="text-[11px] uppercase tracking-widest text-amber-400 font-bold">Phòng Chờ Trực Tuyến</p>
-          <div class="flex items-center gap-2.5 mt-1.5">
+          <div class="flex flex-wrap items-center gap-2 mt-1.5">
             <span id="lobby-room-code" class="font-mono text-2xl sm:text-4xl font-black text-amber-300 tracking-[0.16em] bg-black/65 px-3.5 py-1.5 rounded-2xl border border-amber-500/40">
               ------
             </span>
             <button
               id="btn-copy-code"
-              class="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-xs font-bold border border-amber-400/40 transition active:scale-95 cursor-pointer"
+              class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-xs font-bold border border-amber-400/40 transition active:scale-95 cursor-pointer"
             >
               📋 Sao chép mã
+            </button>
+            <button
+              id="btn-copy-invite-link"
+              class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-xs font-bold border border-sky-400/40 transition active:scale-95 cursor-pointer"
+            >
+              🔗 Link mời
             </button>
           </div>
         </div>
@@ -404,7 +418,7 @@
             <input type="checkbox" id="cfg-consultant" class="cfg-toggle mt-0.5 w-4 h-4 accent-amber-500 cursor-pointer" />
             <div class="text-xs">
               <div class="font-bold text-amber-300">🧠 Cố vấn điều tra</div>
-              <p class="text-gray-400 mt-0.5">Hỗ trợ suy luận phe Điều tra (giữ chuẩn 1 lượt).</p>
+              <p class="text-gray-400 mt-0.5">Biết chắc chắn 1 người chơi vô tội.</p>
             </div>
           </label>
 
@@ -774,7 +788,32 @@
       return doc(db, "deception_rooms", roomCode);
     }
 
+    function getInviteRoomCodeFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const code = (params.get("room") || "").trim().toUpperCase();
+        return code.length === 6 ? code : "";
+      } catch (e) {
+        return "";
+      }
+    }
+
     async function tryAutoReconnect(user) {
+      const inviteCode = getInviteRoomCodeFromUrl();
+      if (inviteCode && user) {
+        const codeInput = document.getElementById("input-room-code");
+        if (codeInput) codeInput.value = inviteCode;
+        switchScene("scene-lobby");
+        if (loadSavedPlayerName()) {
+          await joinRoom();
+        } else {
+          showToast(`Đã nhận mã mời phòng ${inviteCode}! Nhập tên của bạn rồi bấm Vào phòng.`, "info");
+          const nameInput = document.getElementById("input-player-name");
+          if (nameInput) nameInput.focus();
+        }
+        return;
+      }
+
       let savedRoom = null;
       try {
         savedRoom = localStorage.getItem(STORAGE_KEYS.ROOM);
@@ -1072,7 +1111,8 @@
       lastRenderedPhase: null,
       lastLogCount: 0,
       chatOpen: false,
-      lastReadChatCount: 0
+      lastReadChatCount: 0,
+      crossedCards: {}
     };
 
     /*************************************************************************
@@ -1101,7 +1141,7 @@
       return `${m}:${s}`;
     }
 
-    function copyTextFallback(text) {
+    function copyTextFallback(text, successMsg = null) {
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.style.position = "fixed";
@@ -1111,7 +1151,7 @@
       try {
         document.execCommand("copy");
         triggerVibrate(25);
-        showToast(`Đã sao chép mã phòng: ${text}`, "success");
+        showToast(successMsg || `Đã sao chép mã phòng: ${text}`, "success");
       } catch (e) {
         showToast("Không thể sao chép tự động, hãy ghi nhớ mã phòng!", "warning");
       }
@@ -1324,12 +1364,24 @@
       }
       try {
         const ref = getRoomRef(local.roomCode);
-        const remaining = local.roomData.players.filter(p => p.uid !== currentUser.uid);
-        if (local.roomData.phase === "LOBBY" && remaining.length > 0) {
-          const nextHost = local.roomData.hostUid === currentUser.uid
-            ? (remaining.find(p => !p.isBot)?.uid || remaining[0].uid)
-            : local.roomData.hostUid;
-          await updateDoc(ref, { players: remaining, hostUid: nextHost });
+        const room = local.roomData;
+        const me = getMyPlayer();
+        const remaining = room.players.filter(p => p.uid !== currentUser.uid);
+
+        if (room.phase === "LOBBY") {
+          if (remaining.length > 0) {
+            const nextHost = room.hostUid === currentUser.uid
+              ? (remaining.find(p => !p.isBot)?.uid || remaining[0].uid)
+              : room.hostUid;
+            await updateDoc(ref, { players: remaining, hostUid: nextHost });
+          }
+        } else if (room.hostUid === currentUser.uid && remaining.length > 0) {
+          // Chủ phòng thoát giữa ván: chuyển quyền Chủ phòng sang người thật tiếp theo để đồng hồ không bị kẹt
+          const nextHostPlayer = remaining.find(p => !p.isBot) || remaining[0];
+          await updateDoc(ref, {
+            hostUid: nextHostPlayer.uid,
+            logs: [...(room.logs || []), `👑 ${me ? me.name : 'Chủ phòng'} đã rời phòng. Quyền Chủ phòng được chuyển sang ${nextHostPlayer.name}!`]
+          });
         }
       } catch (e) {
         console.error(e);
@@ -1378,6 +1430,7 @@
       local.roomData = null;
       local.investigating = false;
       local.chatOpen = false;
+      local.crossedCards = {};
       closeLogDrawer();
       closeChatDrawer();
       closeModal();
@@ -1392,6 +1445,13 @@
     function handleRoomSync() {
       const room = local.roomData;
       if (!room) return;
+
+      // Nếu người chơi bị Chủ phòng kích khỏi phòng chờ
+      if (currentUser && Array.isArray(room.players) && !room.players.some(p => p.uid === currentUser.uid)) {
+        showToast("Bạn đã bị Chủ phòng mời ra khỏi phòng!", "warning");
+        leaveRoomLocal();
+        return;
+      }
 
       if (room.logs && room.logs.length > local.lastLogCount && local.lastLogCount > 0) {
         const latest = room.logs[room.logs.length - 1];
@@ -1408,6 +1468,7 @@
       if (room.phase === "LOBBY") {
         local.investigating = false;
         local.botActionPending = false;
+        local.crossedCards = {};
         document.getElementById("investigation-banner").classList.add("hidden");
         closeLogDrawer();
         closeChatDrawer();
@@ -1417,6 +1478,9 @@
         switchScene("scene-lobby");
         renderLobbyRoom();
       } else if (room.phase === "MURDERER_PICK") {
+        if (local.lastRenderedPhase !== "MURDERER_PICK") {
+          local.crossedCards = {};
+        }
         switchScene("scene-murderer");
         renderMurdererScene();
         const murderer = room.players.find(p => p.role === "murderer");
@@ -1444,9 +1508,22 @@
           }, 1500);
         }
 
-        if (room.phase === "WITNESS_GUESS" && local.lastRenderedPhase !== "WITNESS_GUESS") {
-          triggerVibrate([80, 40, 80]);
-          openWitnessGuessModal();
+        if (room.phase === "WITNESS_GUESS") {
+          if (local.lastRenderedPhase !== "WITNESS_GUESS") {
+            triggerVibrate([80, 40, 80]);
+            openWitnessGuessModal();
+          }
+          // Vá lỗi treo game khi Bot làm Hung thủ ở pha Lật kèo Nhân chứng
+          const murderer = room.players.find(p => p.role === "murderer");
+          if (isHost() && murderer && murderer.isBot && !local.botActionPending) {
+            local.botActionPending = true;
+            setTimeout(() => {
+              local.botActionPending = false;
+              if (local.roomData && local.roomData.phase === "WITNESS_GUESS") {
+                botWitnessGuessOnline();
+              }
+            }, 2200);
+          }
         } else if (room.phase === "GAME_OVER" && local.lastRenderedPhase !== "GAME_OVER") {
           local.investigating = false;
           local.botActionPending = false;
@@ -1503,8 +1580,8 @@
                 <p class="text-[10px] text-gray-400">${isRoomHost ? '👑 Chủ phòng' : (p.isBot ? 'Bot tự động' : 'Người chơi')}</p>
               </div>
             </div>
-            ${host && p.isBot ? `
-              <button data-remove-bot="${p.uid}" class="btn-remove-bot w-7 h-7 rounded-lg bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-xs font-bold border border-rose-500/30 cursor-pointer shrink-0">
+            ${host && !isMe ? `
+              <button data-kick-uid="${p.uid}" data-kick-name="${escapeHtml(p.name)}" data-kick-bot="${p.isBot ? '1' : '0'}" title="${p.isBot ? 'Xóa Bot' : 'Kích khỏi phòng'}" class="btn-kick-player w-7 h-7 rounded-lg bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-xs font-bold border border-rose-500/30 cursor-pointer shrink-0">
                 ✕
               </button>
             ` : ''}
@@ -1512,11 +1589,41 @@
         `;
       }).join("");
 
-      listEl.querySelectorAll(".btn-remove-bot").forEach(btn => {
+      listEl.querySelectorAll(".btn-kick-player").forEach(btn => {
         btn.onclick = async () => {
-          const uid = btn.dataset.removeBot;
-          const updated = local.roomData.players.filter(p => p.uid !== uid);
-          await updateDoc(getRoomRef(local.roomCode), { players: updated });
+          const uid = btn.dataset.kickUid;
+          const name = btn.dataset.kickName;
+          const isBotTarget = btn.dataset.kickBot === "1";
+
+          const doKick = async () => {
+            if (!local.roomData) return;
+            const updated = local.roomData.players.filter(p => p.uid !== uid);
+            await updateDoc(getRoomRef(local.roomCode), {
+              players: updated,
+              logs: [...(local.roomData.logs || []), `🚪 Chủ phòng đã mời ${name} ra khỏi phòng.`]
+            });
+          };
+
+          if (isBotTarget) {
+            await doKick();
+          } else {
+            openModal(`
+              <div class="text-center">
+                <div class="text-3xl mb-2">⚠️</div>
+                <h3 class="font-serif-title text-xl font-bold text-white mb-2">Kích Người Chơi?</h3>
+                <p class="text-sm text-gray-300 mb-5">Bạn muốn mời <strong class="text-amber-300">${name}</strong> ra khỏi phòng chờ?</p>
+                <div class="flex gap-3">
+                  <button id="btn-cancel-kick" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-gray-200 text-sm font-semibold cursor-pointer">Hủy</button>
+                  <button id="btn-confirm-kick" class="flex-1 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-sm font-extrabold cursor-pointer">Kích ngay</button>
+                </div>
+              </div>
+            `);
+            document.getElementById("btn-cancel-kick").onclick = closeModal;
+            document.getElementById("btn-confirm-kick").onclick = async () => {
+              closeModal();
+              await doKick();
+            };
+          }
         };
       });
 
@@ -1608,8 +1715,16 @@
       });
 
       const murderer = updatedPlayers.find(p => p.role === "murderer");
+      // Chọn 1 người chơi vô tội ngẫu nhiên cho vai Cố vấn điều tra
+      const innocentCandidates = updatedPlayers.filter(
+        p => p.role !== "forensic" && p.role !== "murderer" && p.role !== "accomplice" && p.role !== "consultant"
+      );
+      const consultantInnocent = innocentCandidates.length > 0
+        ? innocentCandidates[Math.floor(Math.random() * innocentCandidates.length)]
+        : null;
+
       const randomLoc = locationDeck[Math.floor(Math.random() * locationDeck.length)];
-      const activeYellows = yellowDeck.slice(0, 4).map(t => ({ ...t, type: "yellow", selectedIndex: null, justReplaced: false }));
+      const activeYellows = yellowDeck.slice(0, 4).map(t => ({ ...t, type: "yellow", selectedIndex: null, justReplaced: false, locked: false }));
 
       triggerVibrate(45);
       await updateDoc(getRoomRef(room.code), {
@@ -1619,11 +1734,12 @@
           murdererUid: murderer.uid,
           clue: null,
           means: null,
-          labTechRevealType: Math.random() < 0.5 ? "clue" : "means"
+          labTechRevealType: Math.random() < 0.5 ? "clue" : "means",
+          consultantInnocentUid: consultantInnocent ? consultantInnocent.uid : null
         },
         tiles: [
-          { ...CAUSE_OF_DEATH_TILE, selectedIndex: null, justReplaced: false },
-          { ...randomLoc, selectedIndex: null, justReplaced: false },
+          { ...CAUSE_OF_DEATH_TILE, selectedIndex: null, justReplaced: false, locked: false },
+          { ...randomLoc, selectedIndex: null, justReplaced: false, locked: false },
           ...activeYellows
         ],
         unusedYellowTiles: yellowDeck.slice(4),
@@ -1853,7 +1969,12 @@
           : `Kết quả xét nghiệm: 1 Hung khí ĐÚNG là <strong class="text-rose-300">${room.solution.means.icon} ${room.solution.means.name}</strong>.`;
       }
       if (me.role === "consultant") {
-        return "Bạn là <strong>CỐ VẤN ĐIỀU TRA</strong> (Phe Điều tra). Hãy phân tích kỹ gợi ý của Pháp y để hỗ trợ đồng đội phá án chính xác!";
+        const innocentPlayer = room.solution && room.solution.consultantInnocentUid
+          ? room.players.find(p => p.uid === room.solution.consultantInnocentUid)
+          : null;
+        return innocentPlayer
+          ? `Bạn là <strong>CỐ VẤN ĐIỀU TRA</strong> (Phe Điều tra).<br/>Hồ sơ xác minh: <strong class="text-emerald-300">${innocentPlayer.name}</strong> chắc chắn là <strong>NGƯỜI VÔ TỘI</strong> (không phải Hung thủ hay Đồng phạm)!`
+          : "Bạn là <strong>CỐ VẤN ĐIỀU TRA</strong> (Phe Điều tra). Hãy phân tích kỹ gợi ý của Pháp y để hỗ trợ đồng đội phá án chính xác!";
       }
       if (me.role === "insideman") {
         return "Bạn là <strong>ĐẶC VỤ CHÌM</strong> (Phe Điều tra). Tên bạn xuất hiện lẫn trong danh sách khả nghi của Nhân chứng.";
@@ -1888,37 +2009,62 @@
         document.getElementById("secret-panel-icon").textContent = me.role === "forensic" ? "⚖️" : "🤝";
         document.getElementById("secret-panel-title").textContent =
           me.role === "forensic"
-            ? "Hồ Sơ Đáp Án — Chỉ Pháp Y Thấy"
-            : "Hồ Sơ Đáp Án — Chỉ Đồng Phạm Thấy (Hỗ trợ Hung thủ)";
+            ? "Hồ Sơ Đáp Án Bí Mật (Chỉ Pháp Y Thấy)"
+            : "Hồ Sơ Đáp Án Bí Mật (Đồng Phạm)";
 
         document.getElementById("secret-panel-murderer").innerHTML =
           `🔪 Hung thủ: <span class="text-rose-400">${murderer ? murderer.name : ''}</span>` +
-          (me.role === "forensic" && accomplice ? ` &nbsp;•&nbsp; 🤝 Đồng phạm: <span class="text-rose-300">${accomplice.name}</span>` : '');
+          (accomplice ? ` &nbsp;•&nbsp; 🤝 Đồng phạm: <span class="text-rose-300">${accomplice.name}</span>` : '');
 
         document.getElementById("secret-panel-cards").innerHTML = `
-          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/75 border border-rose-500/45 text-xs font-bold text-rose-100">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-950/75 border border-rose-500/50 text-xs font-bold text-rose-100">
             <span class="text-lg">${room.solution.means.icon}</span>
             <span>${room.solution.means.name}</span>
           </div>
-          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-950/75 border border-sky-500/45 text-xs font-bold text-sky-100">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-950/75 border border-sky-500/50 text-xs font-bold text-sky-100">
             <span class="text-lg">${room.solution.clue.icon}</span>
             <span>${room.solution.clue.name}</span>
           </div>
         `;
 
-        document.getElementById("secret-panel-body").classList.toggle("hidden", local.secretPanelHidden);
-        document.getElementById("btn-toggle-secret-panel").textContent = local.secretPanelHidden ? "👁️ Hiện đáp án" : "🙈 Ẩn chống nhìn trộm";
-        document.getElementById("forensic-silence-note").classList.toggle("hidden", me.role !== "forensic");
+        const secretBody = document.getElementById("secret-panel-body");
+        const toggleBtn = document.getElementById("btn-toggle-secret-panel");
+        if (secretBody && toggleBtn) {
+          secretBody.classList.toggle("hidden", local.secretPanelHidden);
+          toggleBtn.textContent = local.secretPanelHidden ? "👁️ Hiện đáp án" : "🙈 Ẩn chống nhìn trộm";
+        }
+
+        const silenceNote = document.getElementById("forensic-silence-note");
+        if (silenceNote) {
+          silenceNote.classList.toggle("hidden", me.role !== "forensic");
+        }
       } else {
         sPanel.classList.add("hidden");
-        document.getElementById("forensic-silence-note").classList.add("hidden");
       }
 
-      // Hiện cảnh báo cấm nói cho Pháp y trong khung Chat
+      // Hiện cảnh báo & KHÓA CHẶT khung chat đối với Pháp y
+      const isForensicMe = me.role === "forensic";
       const chatForensicWarn = document.getElementById("chat-forensic-warning");
+      const chatInputEl = document.getElementById("input-chat-msg");
+      const chatSendBtn = document.getElementById("btn-send-chat");
       if (chatForensicWarn) {
-        chatForensicWarn.classList.toggle("hidden", me.role !== "forensic");
+        chatForensicWarn.classList.toggle("hidden", !isForensicMe);
       }
+      if (chatInputEl && chatSendBtn) {
+        chatInputEl.disabled = isForensicMe;
+        chatSendBtn.disabled = isForensicMe;
+        chatInputEl.placeholder = isForensicMe
+          ? "🔇 Pháp y bị khóa chat đến hết game..."
+          : "Nhập tin nhắn thảo luận...";
+        chatInputEl.classList.toggle("opacity-50", isForensicMe);
+        chatSendBtn.classList.toggle("opacity-40", isForensicMe);
+        chatSendBtn.classList.toggle("cursor-not-allowed", isForensicMe);
+      }
+      document.querySelectorAll(".btn-quick-chat").forEach(btn => {
+        btn.disabled = isForensicMe;
+        btn.classList.toggle("opacity-40", isForensicMe);
+        btn.classList.toggle("pointer-events-none", isForensicMe);
+      });
 
       renderForensicBoardOnline();
       renderPlayersGridOnline();
@@ -1938,7 +2084,7 @@
       progressBadge.textContent = `Đã chọn: ${selectedCount}/6`;
 
       const amForensic = me && me.role === "forensic";
-      const canClickTiles = amForensic && (room.phase === "FORENSIC_SETUP" || room.phase === "ROUND_ACTIVE" || room.phase === "WAITING_FORENSIC_ROUND");
+      const isPickPhase = room.phase === "FORENSIC_SETUP" || room.phase === "WAITING_FORENSIC_ROUND";
 
       if (room.phase === "FORENSIC_SETUP") {
         startRoundBtn.classList.add("hidden");
@@ -1952,14 +2098,14 @@
           startRoundBtn.disabled = !allSelected;
           subtitle.textContent = allSelected
             ? `Đã chọn xong ô vàng mới! Bấm Xác nhận để chạy Vòng ${room.round} ngay (hoặc tự chạy khi hết 3 phút).`
-            : `Bạn có 3 phút để tích gợi ý cho ô MÀU VÀNG MỚI (hết giờ máy tự chọn & bắt đầu Vòng ${room.round}).`;
+            : `Các ô cũ đã khóa 🔒. Hãy tích chọn gợi ý cho ô MÀU VÀNG MỚI (còn tối đa 3 phút).`;
         } else {
           startRoundBtn.classList.add("hidden");
           subtitle.textContent = `Đang chờ Pháp y chọn ô màu vàng mới cho Vòng ${room.round} (tối đa 3 phút)...`;
         }
       } else if (room.phase === "ROUND_ACTIVE") {
         startRoundBtn.classList.add("hidden");
-        subtitle.textContent = `Đang trong Vòng ${room.round}/3 — Mọi người thảo luận và dùng nút Điều tra!`;
+        subtitle.textContent = `Đang trong Vòng ${room.round}/3 — Các ô gợi ý đã khóa. Mọi người thảo luận & điều tra!`;
       } else {
         startRoundBtn.classList.add("hidden");
         subtitle.textContent = "Ván đấu đã kết thúc.";
@@ -1983,11 +2129,16 @@
           activeOptTheme = "bg-amber-500 text-zinc-950 font-extrabold border-amber-200 shadow-md";
         }
 
+        const isTileLocked = Boolean(tile.locked) || !isPickPhase;
+        const canClickThisTile = amForensic && !isTileLocked;
+
         return `
           <div class="rounded-2xl border p-2.5 flex flex-col ${cardTheme} ${tile.justReplaced ? 'tile-replaced-glow' : ''}">
             <div class="text-[11px] font-bold uppercase tracking-wide pb-1.5 mb-1.5 border-b flex items-center justify-between gap-1 ${headerTheme}" title="${tile.title}">
               <span class="truncate">${tile.title}</span>
-              ${tile.justReplaced ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-yellow-400 text-black font-black shrink-0">MỚI</span>' : ''}
+              ${tile.justReplaced
+                ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-yellow-400 text-black font-black shrink-0">MỚI</span>'
+                : (Boolean(tile.locked) ? '<span class="text-[10px] opacity-65 shrink-0" title="Đã chốt">🔒</span>' : '')}
             </div>
             <div class="flex flex-col gap-1 flex-1">
               ${tile.options.map((opt, optIdx) => {
@@ -1996,10 +2147,10 @@
                   <button
                     data-tile-idx="${tileIdx}"
                     data-opt-idx="${optIdx}"
-                    ${!canClickTiles ? 'disabled' : ''}
+                    ${!canClickThisTile ? 'disabled' : ''}
                     class="tile-opt-btn w-full text-left px-2 py-1.5 rounded-lg text-xs border transition truncate ${
                       isSelected ? activeOptTheme : 'bg-black/40 border-white/5 text-gray-200 hover:bg-white/10'
-                    } ${canClickTiles ? 'cursor-pointer' : 'cursor-default'}"
+                    } ${canClickThisTile ? 'cursor-pointer' : 'cursor-default'}"
                   >
                     ${isSelected ? '✓ ' : ''}${opt}
                   </button>
@@ -2010,17 +2161,18 @@
         `;
       }).join("");
 
-      if (canClickTiles) {
-        grid.querySelectorAll(".tile-opt-btn").forEach(btn => {
+      if (amForensic && isPickPhase) {
+        grid.querySelectorAll(".tile-opt-btn:not([disabled])").forEach(btn => {
           btn.onclick = async () => {
             audioCtx.play("click");
             triggerVibrate(15);
             const tileIdx = Number(btn.dataset.tileIdx);
             const optIdx = Number(btn.dataset.optIdx);
             const targetTile = room.tiles[tileIdx];
+            if (!targetTile || targetTile.locked) return;
             const pickedOption = targetTile.options[optIdx];
 
-            const updatedTiles = room.tiles.map((t, i) =>
+            let updatedTiles = room.tiles.map((t, i) =>
               i === tileIdx ? { ...t, selectedIndex: optIdx, justReplaced: false } : t
             );
 
@@ -2053,6 +2205,8 @@
             };
 
             if (room.phase === "FORENSIC_SETUP" && updatedTiles.every(t => t.selectedIndex !== null)) {
+              // Khóa toàn bộ 6 ô sau khi chốt đủ Vòng 1
+              updates.tiles = updatedTiles.map(t => ({ ...t, locked: true, justReplaced: false }));
               updates.phase = "ROUND_ACTIVE";
               updates.forensicDeadline = null;
               updates.timerEndAt = Date.now() + 180000;
@@ -2081,9 +2235,9 @@
           const entry = { tileId: t.id, title: t.title, type: t.type, option: pickedOpt, round: room.round, replaced: false };
           if (idx >= 0) prevHistory[idx] = entry;
           else prevHistory.push(entry);
-          return { ...t, selectedIndex: randIdx, justReplaced: false };
+          return { ...t, selectedIndex: randIdx, justReplaced: false, locked: true };
         }
-        return { ...t, justReplaced: false };
+        return { ...t, justReplaced: false, locked: true };
       });
 
       await updateDoc(getRoomRef(room.code), {
@@ -2111,9 +2265,9 @@
           const entry = { tileId: t.id, title: t.title, type: t.type, option: pickedOpt, round: room.round, replaced: false };
           if (idx >= 0) prevHistory[idx] = entry;
           else prevHistory.push(entry);
-          return { ...t, selectedIndex: randIdx, justReplaced: false };
+          return { ...t, selectedIndex: randIdx, justReplaced: false, locked: true };
         }
-        return { ...t, justReplaced: false };
+        return { ...t, justReplaced: false, locked: true };
       });
 
       await updateDoc(getRoomRef(room.code), {
@@ -2135,7 +2289,9 @@
       }
       audioCtx.play("reveal");
       triggerVibrate(35);
+      const lockedTiles = room.tiles.map(t => ({ ...t, locked: true, justReplaced: false }));
       await updateDoc(getRoomRef(room.code), {
+        tiles: lockedTiles,
         phase: "ROUND_ACTIVE",
         forensicDeadline: null,
         timerEndAt: Date.now() + 180000,
@@ -2208,24 +2364,30 @@
                     <span class="text-[10px] text-gray-500 group-hover:text-amber-300 transition">🔍 Phóng to</span>
                   </div>
                   <div class="grid grid-cols-2 gap-1.5">
-                    ${p.means.map(m => `
-                      <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-rose-950/55 border border-rose-500/40 text-rose-100">
-                        <span class="text-lg leading-none shrink-0">${m.icon}</span>
-                        <span class="text-[11px] font-semibold leading-tight line-clamp-2">${m.name}</span>
-                      </div>
-                    `).join("")}
+                    ${p.means.map(m => {
+                      const crossed = Boolean(local.crossedCards[`${p.uid}_means_${m.name}`]);
+                      return `
+                        <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-rose-950/55 border border-rose-500/40 text-rose-100 ${crossed ? 'card-crossed' : ''}">
+                          <span class="text-lg leading-none shrink-0">${m.icon}</span>
+                          <span class="text-[11px] font-semibold leading-tight line-clamp-2">${m.name}</span>
+                        </div>
+                      `;
+                    }).join("")}
                   </div>
                 </div>
 
                 <div>
                   <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400 block mb-1">🔹 4 Vật Chứng</span>
                   <div class="grid grid-cols-2 gap-1.5">
-                    ${p.clues.map(c => `
-                      <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-sky-950/55 border border-sky-500/40 text-sky-100">
-                        <span class="text-lg leading-none shrink-0">${c.icon}</span>
-                        <span class="text-[11px] font-semibold leading-tight line-clamp-2">${c.name}</span>
-                      </div>
-                    `).join("")}
+                    ${p.clues.map(c => {
+                      const crossed = Boolean(local.crossedCards[`${p.uid}_clue_${c.name}`]);
+                      return `
+                        <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-sky-950/55 border border-sky-500/40 text-sky-100 ${crossed ? 'card-crossed' : ''}">
+                          <span class="text-lg leading-none shrink-0">${c.icon}</span>
+                          <span class="text-[11px] font-semibold leading-tight line-clamp-2">${c.name}</span>
+                        </div>
+                      `;
+                    }).join("")}
                   </div>
                 </div>
               </div>
@@ -2371,7 +2533,8 @@
             ...newYellow,
             type: "yellow",
             selectedIndex: null,
-            justReplaced: true
+            justReplaced: true,
+            locked: false
           };
           replaceLog = `🔄 Đổi ô vàng mới: [${newYellow.title}]. Pháp y có 3 phút để chọn gợi ý cho Vòng ${nextRound}.`;
         }
@@ -2515,31 +2678,116 @@
 
     async function sendChatMessage(customText = null) {
       if (!currentUser || !local.roomCode || !local.roomData) return;
+      const me = getMyPlayer();
+      if (me && me.role === "forensic") {
+        showToast("🔇 Pháp y bị cấm nói chuyện và nhắn tin đến hết game!", "warning");
+        return;
+      }
       const inputEl = document.getElementById("input-chat-msg");
       const text = (customText !== null ? customText : inputEl.value).trim();
       if (!text) return;
 
-      const me = getMyPlayer();
       const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const hh = now.getHours().toString().padStart(2, "0");
+      const mm = now.getMinutes().toString().padStart(2, "0");
 
-      if (customText === null) inputEl.value = "";
+      const messageObj = {
+        uid: currentUser.uid,
+        name: me ? me.name : (loadSavedPlayerName() || "Người chơi"),
+        text,
+        time: `${hh}:${mm}`,
+        ts: Date.now()
+      };
+
+      if (customText === null && inputEl) inputEl.value = "";
       audioCtx.play("click");
       triggerVibrate(15);
 
       try {
         await updateDoc(getRoomRef(local.roomCode), {
-          chatMessages: arrayUnion({
-            id: Date.now() + "_" + Math.floor(Math.random() * 1000),
-            uid: currentUser.uid,
-            name: me ? me.name : (loadSavedPlayerName() || "Người chơi"),
-            text,
-            time: timeStr
-          })
+          chatMessages: arrayUnion(messageObj)
         });
       } catch (err) {
-        console.error("Chat send error:", err);
-        showToast("Không gửi được tin nhắn, thử lại nhé!", "error");
+        console.error("Send chat error:", err);
+        showToast(translateFirestoreError(err), "error");
+      }
+    }
+
+    async function botWitnessGuessOnline() {
+      const room = local.roomData;
+      if (!room || room.phase !== "WITNESS_GUESS") return;
+      const murderer = room.players.find(p => p.role === "murderer");
+      const candidates = room.players.filter(p => p.role !== "forensic" && p.role !== "murderer" && p.role !== "accomplice");
+      if (!murderer || candidates.length === 0) return;
+
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      const hit = picked && picked.role === "witness";
+      await updateDoc(getRoomRef(room.code), {
+        phase: "GAME_OVER",
+        winnerTeam: hit ? "evil" : "good",
+        endReason: hit
+          ? `LẬT KÈO NGOẠN MỤC! Bot Hung thủ (${murderer.name}) đã chỉ trúng Nhân chứng (${picked.name})!`
+          : `Bot Hung thủ (${murderer.name}) đoán nhầm ${picked.name} là Nhân chứng! Phe Điều tra bảo vệ thành công nhân chứng và chiến thắng!`,
+        logs: [...(room.logs || []), hit ? `🩸 Bot Hung thủ đoán trúng Nhân chứng (${picked.name}) và lật kèo thắng!` : `🏆 Bot Hung thủ đoán sai Nhân chứng! Phe Điều tra chiến thắng!`]
+      });
+    }
+
+    function openWitnessGuessModal() {
+      const room = local.roomData;
+      const me = getMyPlayer();
+      if (!room || !me) return;
+
+      const murderer = room.players.find(p => p.role === "murderer");
+      const candidates = room.players.filter(p => p.role !== "forensic" && p.role !== "murderer" && p.role !== "accomplice");
+
+      if (me.role === "murderer") {
+        openModal(`
+          <div class="text-center">
+            <div class="text-4xl mb-2">⚡</div>
+            <p class="text-xs uppercase tracking-widest text-amber-400 font-bold">Pha Lật Kèo Cuối Cùng</p>
+            <h3 class="font-serif-title text-2xl font-black text-rose-400 mt-1 mb-2">BẠN ĐÃ BỊ BẮT!</h3>
+            <p class="text-sm text-gray-300 mb-5">Hãy chọn đúng <strong>Nhân chứng</strong> để thủ tiêu và lật kèo chiến thắng:</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${candidates.map(c => `
+                <button data-gw="${c.uid}" class="btn-gw py-3 px-3 rounded-xl bg-zinc-900 hover:bg-rose-900/60 border border-amber-500/40 text-white font-bold text-sm cursor-pointer">
+                  🎯 ${c.name}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `);
+        document.querySelectorAll(".btn-gw").forEach(btn => {
+          btn.onclick = async () => {
+            const picked = room.players.find(p => p.uid === btn.dataset.gw);
+            const hit = picked && picked.role === "witness";
+            await updateDoc(getRoomRef(room.code), {
+              phase: "GAME_OVER",
+              winnerTeam: hit ? "evil" : "good",
+              endReason: hit
+                ? `LẬT KÈO NGOẠN MỤC! Hung thủ ${murderer.name} đã chỉ đúng Nhân chứng (${picked.name})!`
+                : `Hung thủ ${murderer.name} đoán sai Nhân chứng! Phe Điều tra bảo vệ thành công nhân chứng và chiến thắng!`,
+              logs: [...(room.logs || []), hit ? `🩸 Hung thủ đoán trúng Nhân chứng và lật kèo thắng!` : `🏆 Hung thủ đoán sai Nhân chứng! Phe Điều tra thắng!`]
+            });
+          };
+        });
+      } else {
+        openModal(`
+          <div class="text-center py-4">
+            <div class="text-4xl mb-3">⚡</div>
+            <h3 class="font-serif-title text-2xl font-black text-amber-300 mb-2">PHA LẬT KÈO NHÂN CHỨNG</h3>
+            <p class="text-sm text-gray-300 mb-4">
+              Phe Điều tra đã bắt được Hung thủ (<strong class="text-rose-400">${murderer ? murderer.name : ''}</strong>) nhưng ván này có Nhân chứng!<br/>
+              ${murderer && murderer.isBot ? '🤖 Bot Hung thủ đang suy nghĩ chọn Nhân chứng...' : 'Đang chờ Hung thủ chọn 1 người để đoán Nhân chứng...'}
+            </p>
+            ${isHost() && murderer && murderer.isBot ? `
+              <button id="btn-force-bot-witness" class="px-5 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer">
+                🤖 Cho Bot đoán ngay
+              </button>
+            ` : ''}
+          </div>
+        `);
+        const forceWitnessBtn = document.getElementById("btn-force-bot-witness");
+        if (forceWitnessBtn) forceWitnessBtn.onclick = botWitnessGuessOnline;
       }
     }
 
@@ -2712,58 +2960,6 @@
       }
     }
 
-    function openWitnessGuessModal() {
-      const room = local.roomData;
-      const me = getMyPlayer();
-      if (!room || !me) return;
-
-      const murderer = room.players.find(p => p.role === "murderer");
-      const candidates = room.players.filter(p => p.role !== "forensic" && p.role !== "murderer" && p.role !== "accomplice");
-
-      if (me.role === "murderer") {
-        openModal(`
-          <div class="text-center">
-            <div class="text-4xl mb-2">⚡</div>
-            <p class="text-xs uppercase tracking-widest text-amber-400 font-bold">Pha Lật Kèo Cuối Cùng</p>
-            <h3 class="font-serif-title text-2xl font-black text-rose-400 mt-1 mb-2">BẠN ĐÃ BỊ BẮT!</h3>
-            <p class="text-sm text-gray-300 mb-5">Hãy chọn đúng <strong>Nhân chứng</strong> để thủ tiêu và lật kèo chiến thắng:</p>
-            <div class="grid grid-cols-2 gap-2.5">
-              ${candidates.map(c => `
-                <button data-gw="${c.uid}" class="btn-gw py-3 px-3 rounded-xl bg-zinc-900 hover:bg-rose-900/60 border border-amber-500/40 text-white font-bold text-sm cursor-pointer">
-                  🎯 ${c.name}
-                </button>
-              `).join("")}
-            </div>
-          </div>
-        `);
-        document.querySelectorAll(".btn-gw").forEach(btn => {
-          btn.onclick = async () => {
-            const picked = room.players.find(p => p.uid === btn.dataset.gw);
-            const hit = picked && picked.role === "witness";
-            await updateDoc(getRoomRef(room.code), {
-              phase: "GAME_OVER",
-              winnerTeam: hit ? "evil" : "good",
-              endReason: hit
-                ? `LẬT KÈO NGOẠN MỤC! Hung thủ ${murderer.name} đã chỉ đúng Nhân chứng (${picked.name})!`
-                : `Hung thủ ${murderer.name} đoán sai Nhân chứng! Phe Điều tra bảo vệ thành công nhân chứng và chiến thắng!`,
-              logs: [...(room.logs || []), hit ? `🩸 Hung thủ đoán trúng Nhân chứng và lật kèo thắng!` : `🏆 Hung thủ đoán sai Nhân chứng! Phe Điều tra thắng!`]
-            });
-          };
-        });
-      } else {
-        openModal(`
-          <div class="text-center py-4">
-            <div class="text-4xl mb-3">⚡</div>
-            <h3 class="font-serif-title text-2xl font-black text-amber-300 mb-2">PHA LẬT KÈO NHÂN CHỨNG</h3>
-            <p class="text-sm text-gray-300">
-              Phe Điều tra đã bắt được Hung thủ (<strong class="text-rose-400">${murderer ? murderer.name : ''}</strong>) nhưng ván này có Nhân chứng!<br/>
-              Đang chờ Hung thủ chọn 1 người để đoán Nhân chứng...
-            </p>
-          </div>
-        `);
-      }
-    }
-
     function openGameOverModal() {
       const room = local.roomData;
       if (!room) return;
@@ -2879,41 +3075,68 @@
     }
 
     function openZoomCardsModal(p) {
-      openModal(`
-        <div>
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
-            <h3 class="font-serif-title text-xl font-bold text-white">Bài Của ${p.name}</h3>
-            <button id="close-zoom-x" class="text-gray-400 hover:text-white text-lg font-bold cursor-pointer">✕</button>
-          </div>
-          <div class="space-y-4">
-            <div>
-              <p class="text-xs font-extrabold uppercase text-rose-400 mb-2">🩸 4 Hung Khí</p>
-              <div class="grid grid-cols-2 gap-2.5">
-                ${p.means.map(m => `
-                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-rose-950/55 border border-rose-500/45 text-center">
-                    <span class="text-3xl">${m.icon}</span>
-                    <span class="text-xs sm:text-sm font-bold text-rose-100">${m.name}</span>
-                  </div>
-                `).join("")}
+      function renderZoom() {
+        openModal(`
+          <div>
+            <div class="flex items-center justify-between mb-2 pb-3 border-b border-white/10">
+              <div>
+                <h3 class="font-serif-title text-xl font-bold text-white">Bài Của ${p.name}</h3>
+                <p class="text-[11px] text-amber-300/90 mt-0.5">💡 Bấm vào lá bài để gạch bỏ / loại trừ (chỉ hiện trên máy bạn)</p>
+              </div>
+              <button id="close-zoom-x" class="text-gray-400 hover:text-white text-lg font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-4 mt-3">
+              <div>
+                <p class="text-xs font-extrabold uppercase text-rose-400 mb-2">🩸 4 Hung Khí</p>
+                <div class="grid grid-cols-2 gap-2.5">
+                  ${p.means.map(m => {
+                    const key = `${p.uid}_means_${m.name}`;
+                    const crossed = Boolean(local.crossedCards[key]);
+                    return `
+                      <button data-cross-key="${escapeHtml(key)}" class="btn-cross-card relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-rose-950/55 border border-rose-500/45 text-center transition cursor-pointer ${crossed ? 'card-crossed' : 'hover:bg-rose-900/50'}">
+                        ${crossed ? '<span class="absolute top-1.5 right-2 text-xs font-black text-rose-300">✕</span>' : ''}
+                        <span class="text-3xl">${m.icon}</span>
+                        <span class="text-xs sm:text-sm font-bold text-rose-100">${m.name}</span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+              <div>
+                <p class="text-xs font-extrabold uppercase text-sky-400 mb-2">🔹 4 Vật Chứng</p>
+                <div class="grid grid-cols-2 gap-2.5">
+                  ${p.clues.map(c => {
+                    const key = `${p.uid}_clue_${c.name}`;
+                    const crossed = Boolean(local.crossedCards[key]);
+                    return `
+                      <button data-cross-key="${escapeHtml(key)}" class="btn-cross-card relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-sky-950/55 border border-sky-500/45 text-center transition cursor-pointer ${crossed ? 'card-crossed' : 'hover:bg-sky-900/50'}">
+                        ${crossed ? '<span class="absolute top-1.5 right-2 text-xs font-black text-sky-300">✕</span>' : ''}
+                        <span class="text-3xl">${c.icon}</span>
+                        <span class="text-xs sm:text-sm font-bold text-sky-100">${c.name}</span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
               </div>
             </div>
-            <div>
-              <p class="text-xs font-extrabold uppercase text-sky-400 mb-2">🔹 4 Vật Chứng</p>
-              <div class="grid grid-cols-2 gap-2.5">
-                ${p.clues.map(c => `
-                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-sky-950/55 border border-sky-500/45 text-center">
-                    <span class="text-3xl">${c.icon}</span>
-                    <span class="text-xs sm:text-sm font-bold text-sky-100">${c.name}</span>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
+            <button id="close-zoom-btn" class="mt-5 w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-semibold cursor-pointer">Đóng</button>
           </div>
-          <button id="close-zoom-btn" class="mt-5 w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-semibold cursor-pointer">Đóng</button>
-        </div>
-      `);
-      document.getElementById("close-zoom-x").onclick = closeModal;
-      document.getElementById("close-zoom-btn").onclick = closeModal;
+        `);
+
+        document.getElementById("close-zoom-x").onclick = closeModal;
+        document.getElementById("close-zoom-btn").onclick = closeModal;
+        document.querySelectorAll(".btn-cross-card").forEach(btn => {
+          btn.onclick = () => {
+            audioCtx.play("click");
+            triggerVibrate(12);
+            const k = btn.dataset.crossKey;
+            local.crossedCards[k] = !local.crossedCards[k];
+            renderZoom();
+            renderPlayersGridOnline();
+          };
+        });
+      }
+      renderZoom();
     }
 
     function openHowToPlayModal() {
@@ -2949,7 +3172,11 @@
               <p>• <strong>🤝 Đồng phạm (Phe Hung thủ):</strong> Biết Hung thủ & 2 lá đáp án để hỗ trợ đánh lạc hướng.</p>
               <p>• <strong>👁️ Nhân chứng (Phe Điều tra):</strong> Biết nhóm Hung thủ, nhưng nếu bị Hung thủ đoán trúng cuối game sẽ bị lật kèo thua!</p>
               <p>• <strong>🔬 Kỹ thuật viên:</strong> Biết trước 1 trong 2 lá đáp án thật.</p>
+              <p>• <strong>🧠 Cố vấn điều tra:</strong> Biết chắc chắn 1 người chơi vô tội.</p>
               <p>• <strong>🕶️ Đặc vụ chìm:</strong> Phe tốt nhưng bị lẫn tên vào danh sách nghi phạm của Nhân chứng.</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-zinc-900/80 border border-sky-500/25 text-xs text-sky-200">
+              💡 <strong>Mẹo suy luận:</strong> Bấm vào bài của bất kỳ ai để phóng to và chạm vào từng lá bài để <strong>gạch bỏ / loại trừ</strong> riêng trên máy của bạn!
             </div>
           </div>
 
@@ -2997,6 +3224,11 @@
       document.getElementById("btn-copy-code").onclick = () => {
         if (local.roomCode) copyTextFallback(local.roomCode);
       };
+      document.getElementById("btn-copy-invite-link").onclick = () => {
+        if (!local.roomCode) return;
+        const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${local.roomCode}`;
+        copyTextFallback(inviteUrl, `Đã sao chép link mời phòng ${local.roomCode}!`);
+      };
 
       document.getElementById("btn-lobby-add-bot").onclick = addBotToLobby;
       document.querySelectorAll(".cfg-toggle").forEach(cb => {
@@ -3007,10 +3239,13 @@
       document.getElementById("btn-forensic-start-round").onclick = forensicStartNextRoundOnline;
       document.getElementById("btn-host-skip-timer").onclick = handleRoundTimeoutOnline;
 
-      document.getElementById("btn-toggle-secret-panel").onclick = () => {
-        local.secretPanelHidden = !local.secretPanelHidden;
-        renderGameScene();
-      };
+      const toggleSecretBtn = document.getElementById("btn-toggle-secret-panel");
+      if (toggleSecretBtn) {
+        toggleSecretBtn.onclick = () => {
+          local.secretPanelHidden = !local.secretPanelHidden;
+          renderGameScene();
+        };
+      }
 
       document.getElementById("btn-cancel-investigation").onclick = () => {
         local.investigating = false;
