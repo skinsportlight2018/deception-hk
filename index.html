@@ -1,0 +1,2881 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d13" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Deception HK" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23180c12'/%3E%3Ccircle cx='46' cy='46' r='22' fill='none' stroke='%23f59e0b' stroke-width='7'/%3E%3Cline x1='62' y1='62' x2='80' y2='80' stroke='%23e11d48' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <title>Deception: Murder in Hong Kong — Online App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #0b0d13;
+      --crimson: #e11d48;
+      --gold: #f59e0b;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button, input, label, .player-seat, .tile-opt-btn, .btn-zoom-cards {
+      touch-action: pan-y;
+    }
+
+    html {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      color: #f3f4f6;
+      overflow-x: clip;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      overflow-x: clip;
+      overflow-y: visible;
+      touch-action: pan-y;
+    }
+
+    .font-serif-title {
+      font-family: 'Playfair Display', serif;
+    }
+
+    .safe-pt {
+      padding-top: calc(var(--safe-top) + 0.75rem);
+    }
+
+    .safe-pb {
+      padding-bottom: calc(var(--safe-bottom) + 1rem);
+    }
+
+    /* Dark Noir Hong Kong Background */
+    .noir-bg {
+      background:
+        radial-gradient(circle at 12% 14%, rgba(225, 29, 72, 0.24) 0%, transparent 45%),
+        radial-gradient(circle at 88% 86%, rgba(245, 158, 11, 0.16) 0%, transparent 45%),
+        linear-gradient(180deg, #0b0d13 0%, #121521 50%, #0b0d13 100%);
+    }
+
+    /* Smooth Scene Transitions & 1-Finger Mobile Scroll */
+    .scene {
+      display: none;
+      position: static;
+      height: auto;
+      opacity: 0;
+      transform: translateY(10px) scale(0.99);
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: visible;
+      touch-action: pan-y;
+    }
+    .scene.active { display: flex; }
+    .scene.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Ensure only inner drawer/modal lists scroll cleanly with 1 finger */
+    #modal-content, #log-list-wrapper, #lobby-players-list, #chat-messages-list {
+      overflow-y: auto;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    /* Guarantee hidden overlays never block 1-finger touch scroll */
+    .drawer-backdrop.hidden,
+    .solid-drawer.hidden,
+    #modal-backdrop.hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    /* Solid Opaque Drawers & High Z-Index Overlays */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background-color: rgba(4, 6, 12, 0.85);
+    }
+    .scene.active { display: flex; }
+    .scene.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Ensure all scrollable containers support 1-finger vertical scroll */
+    #modal-content, #log-list, #lobby-players-list, #chat-messages-list {
+      overflow-y: auto;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Solid Opaque Drawers & High Z-Index Overlays */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background-color: rgba(4, 6, 12, 0.88);
+    }
+
+    .solid-drawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      z-index: 9999;
+      background-color: #0e121f !important;
+      opacity: 1 !important;
+    }
+
+    .solid-drawer-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background-color: #0e121f !important;
+    }
+
+    .solid-log-card {
+      background-color: #181f33 !important;
+      border: 1px solid #2a3552 !important;
+      color: #f1f5f9 !important;
+    }
+
+    /* Start Button Glow */
+    @keyframes pulseCrimson {
+      0%, 100% { box-shadow: 0 0 22px rgba(225, 29, 72, 0.45), 0 0 42px rgba(245, 158, 11, 0.22); }
+      50% { box-shadow: 0 0 38px rgba(225, 29, 72, 0.85), 0 0 68px rgba(245, 158, 11, 0.45); }
+    }
+    .btn-start-glow { animation: pulseCrimson 2.4s infinite ease-in-out; }
+
+    /* Suspect Glow during Investigation */
+    @keyframes suspectGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 2px #f59e0b, 0 0 22px rgba(225, 29, 72, 0.85);
+        transform: scale(1.01);
+      }
+      50% {
+        box-shadow: 0 0 0 4px #e11d48, 0 0 40px rgba(245, 158, 11, 0.98);
+        transform: scale(1.025);
+      }
+    }
+    .suspect-glow {
+      animation: suspectGlow 1.1s infinite ease-in-out;
+      cursor: pointer !important;
+      border-color: #f59e0b !important;
+      background: linear-gradient(145deg, rgba(136, 19, 55, 0.72), rgba(18, 20, 30, 0.96)) !important;
+      z-index: 20;
+    }
+
+    /* Newly Replaced Yellow Tile Flash */
+    @keyframes newTileFlash {
+      0%, 100% { box-shadow: 0 0 0 2px #facc15, 0 0 20px rgba(250, 204, 21, 0.75); }
+      50% { box-shadow: 0 0 0 4px #fef08a, 0 0 36px rgba(250, 204, 21, 1); }
+    }
+    .tile-replaced-glow { animation: newTileFlash 1.2s ease-in-out infinite; }
+
+    /* Table Felt */
+    .table-felt {
+      background: radial-gradient(ellipse at center, #181c2b 0%, #10131e 68%, #090b11 100%);
+      box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.88), 0 0 40px rgba(245, 158, 11, 0.12);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0f121b; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 999px; }
+  </style>
+</head>
+<body class="noir-bg text-gray-100 antialiased selection:bg-rose-700 selection:text-white">
+
+  <!-- ==================== MÀN HÌNH 1: BẮT ĐẦU ==================== -->
+  <section id="scene-start" class="scene active visible min-h-[100dvh] w-full flex-col items-center justify-center p-5 safe-pt safe-pb relative overflow-x-clip">
+    <div class="pointer-events-none absolute -top-28 -left-28 w-80 h-80 rounded-full bg-rose-700/25 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-28 -right-28 w-80 h-80 rounded-full bg-amber-600/20 blur-3xl"></div>
+
+    <div class="relative z-10 max-w-xl w-full text-center flex flex-col items-center">
+      <!-- App Logo -->
+      <div class="mb-5 w-20 h-20 rounded-2xl bg-gradient-to-br from-rose-900/90 to-amber-900/65 border border-amber-400/50 flex items-center justify-center shadow-2xl">
+        <svg class="w-11 h-11 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 7.5v3m0 0v3m0-3h3m-3 0h-3" />
+        </svg>
+      </div>
+
+      <p class="uppercase tracking-[0.28em] text-[11px] sm:text-xs text-amber-400/90 font-bold mb-2">
+        Hồ Sơ Mật Vụ Hồng Kông • Online Multiplayer
+      </p>
+
+      <h1 class="font-serif-title text-4xl sm:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-rose-600 drop-shadow-lg mb-1">
+        DECEPTION
+      </h1>
+      <h2 class="font-serif-title text-lg sm:text-2xl font-bold text-gray-200 tracking-wide mb-4">
+        MURDER IN HONG KONG
+      </h2>
+
+      <!-- Firebase Connection Status Pill -->
+      <div id="auth-status-pill" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-zinc-900/90 border border-white/15 text-xs font-semibold text-gray-300 mb-6">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span>Đang kết nối máy chủ trực tuyến...</span>
+      </div>
+
+      <p class="text-gray-400 text-sm sm:text-base max-w-md leading-relaxed mb-9">
+        Chơi cùng bạn bè trên nhiều điện thoại & PC khác nhau! Mỗi máy chỉ thấy vai trò bí mật của riêng mình với <span class="text-rose-400 font-semibold">84 Hung khí</span>, <span class="text-sky-400 font-semibold">84 Vật chứng</span> và <span class="text-amber-300 font-semibold">5 Vai trò mở rộng</span>.
+      </p>
+
+      <button
+        id="btn-go-lobby"
+        disabled
+        class="btn-start-glow group w-full sm:w-auto inline-flex items-center justify-center gap-3 px-12 py-4 rounded-2xl bg-gradient-to-r from-rose-700 via-rose-600 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white font-extrabold text-lg tracking-wider uppercase border border-amber-400/55 transition-all duration-300 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+      >
+        <span>BẮT ĐẦU</span>
+        <svg class="w-6 h-6 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+        </svg>
+      </button>
+
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-2 text-[11px] text-gray-400">
+        <span class="px-3 py-1.5 rounded-full bg-white/5 border border-white/10">4 – 12 Người / Bot</span>
+        <span class="px-3 py-1.5 rounded-full bg-white/5 border border-white/10">Mã phòng 6 ký tự</span>
+        <span class="px-3 py-1.5 rounded-full bg-white/5 border border-white/10">Chuẩn Mobile App & PWA</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MÀN HÌNH 2: SẢNH & PHÒNG CHỜ ==================== -->
+  <section id="scene-lobby" class="scene min-h-[100dvh] w-full flex-col items-center justify-center p-4 safe-pt safe-pb">
+    <!-- SUB-VIEW A: NHẬP TÊN + TẠO PHÒNG / VÀO PHÒNG -->
+    <div id="lobby-entry" class="w-full max-w-lg bg-zinc-950/95 border border-amber-500/25 rounded-3xl shadow-2xl p-5 sm:p-7 backdrop-blur-md">
+      <div class="flex items-center justify-between pb-4 mb-5 border-b border-white/10">
+        <div>
+          <p class="text-[11px] uppercase tracking-widest text-amber-400 font-bold">Sảnh Trực Tuyến</p>
+          <h2 class="font-serif-title text-2xl font-bold text-white mt-0.5">Tạo Hoặc Vào Phòng</h2>
+        </div>
+        <button id="btn-lobby-back-start" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-semibold border border-white/10 cursor-pointer">
+          ← Trang chủ
+        </button>
+      </div>
+
+      <div class="mb-5">
+        <label class="block text-xs font-bold uppercase tracking-wider text-gray-300 mb-2">Tên hiển thị của bạn</label>
+        <input
+          id="input-player-name"
+          type="text"
+          maxlength="18"
+          placeholder="Nhập tên của bạn (VD: Thám tử A)..."
+          class="w-full px-4 py-3.5 rounded-2xl bg-black/55 border border-white/15 focus:border-amber-400 text-white text-base outline-none transition"
+        />
+      </div>
+
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-950/50 to-zinc-900/90 border border-rose-500/35 mb-4">
+        <h3 class="font-bold text-sm text-rose-300 mb-1">Chế độ 1: Tạo Phòng Mới</h3>
+        <p class="text-xs text-gray-400 mb-3">Tự động sinh mã phòng 6 ký tự để gửi cho bạn bè cùng vào.</p>
+        <button
+          id="btn-create-room"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white font-extrabold text-sm uppercase tracking-wider border border-amber-400/45 shadow-lg transition active:scale-95 cursor-pointer"
+        >
+          + TẠO PHÒNG MỚI
+        </button>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-zinc-900/85 border border-sky-500/30">
+        <h3 class="font-bold text-sm text-sky-300 mb-1">Chế độ 2: Vào Phòng Bằng Mã</h3>
+        <p class="text-xs text-gray-400 mb-3">Nhập mã phòng 6 ký tự từ Chủ phòng (VD: HK4920).</p>
+        <div class="flex gap-2">
+          <input
+            id="input-room-code"
+            type="text"
+            maxlength="6"
+            placeholder="MÃ PHÒNG"
+            class="flex-1 min-w-0 px-3 py-3 rounded-xl bg-black/60 border border-white/15 focus:border-sky-400 text-amber-300 font-mono font-bold text-base uppercase tracking-[0.18em] text-center outline-none transition"
+          />
+          <button
+            id="btn-join-room"
+            class="px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm uppercase tracking-wide border border-sky-300/40 transition active:scale-95 cursor-pointer shrink-0"
+          >
+            Vào
+          </button>
+        </div>
+      </div>
+
+      <p id="my-uid-display" class="mt-4 text-[10px] text-gray-500 text-center break-all"></p>
+    </div>
+
+    <!-- SUB-VIEW B: PHÒNG CHỜ (WAITING LOBBY) -->
+    <div id="lobby-room" class="hidden w-full max-w-4xl bg-zinc-950/95 border border-amber-500/25 rounded-3xl shadow-2xl p-4 sm:p-7 backdrop-blur-md">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
+        <div>
+          <p class="text-[11px] uppercase tracking-widest text-amber-400 font-bold">Phòng Chờ Trực Tuyến</p>
+          <div class="flex items-center gap-2.5 mt-1.5">
+            <span id="lobby-room-code" class="font-mono text-2xl sm:text-4xl font-black text-amber-300 tracking-[0.16em] bg-black/65 px-3.5 py-1.5 rounded-2xl border border-amber-500/40">
+              ------
+            </span>
+            <button
+              id="btn-copy-code"
+              class="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-xs font-bold border border-amber-400/40 transition active:scale-95 cursor-pointer"
+            >
+              📋 Sao chép mã
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <span id="lobby-player-count" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-bold text-xs sm:text-sm">
+            1 / 12 người
+          </span>
+          <button
+            id="btn-leave-room"
+            class="px-3.5 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-xs font-bold border border-rose-500/35 transition cursor-pointer"
+          >
+            Rời phòng
+          </button>
+        </div>
+      </div>
+
+      <!-- Players List -->
+      <div class="my-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h3 class="font-serif-title text-base sm:text-lg font-bold text-white">Danh Sách Người Chơi</h3>
+          <div id="host-bot-controls" class="hidden flex items-center gap-2">
+            <input
+              id="input-bot-name"
+              type="text"
+              maxlength="14"
+              placeholder="Tên Bot (tùy chọn)..."
+              class="w-32 sm:w-40 px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white outline-none focus:border-indigo-400"
+            />
+            <button
+              id="btn-lobby-add-bot"
+              class="px-3.5 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-bold border border-indigo-400/40 transition active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
+            >
+              + Thêm Bot
+            </button>
+          </div>
+        </div>
+        <div id="lobby-players-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[26vh] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Host Settings -->
+      <div class="border-t border-white/10 pt-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-serif-title text-base font-bold text-amber-300">🎭 Vai Trò & Bộ Bài Mở Rộng</h3>
+          <span class="text-[11px] text-gray-400">Chỉ Chủ phòng được chỉnh cấu hình</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-rose-950/30 border border-rose-500/30 cursor-pointer">
+            <input type="checkbox" id="cfg-accomplice" class="cfg-toggle mt-0.5 w-4 h-4 accent-rose-600 cursor-pointer" />
+            <div class="text-xs">
+              <div class="font-bold text-rose-300">🤝 Đồng phạm <span class="text-[10px] text-rose-200/80">(Phe Hung thủ)</span></div>
+              <p class="text-gray-400 mt-0.5">Xem được tên Hung thủ + 2 lá đáp án.</p>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-sky-950/30 border border-sky-500/30 cursor-pointer">
+            <input type="checkbox" id="cfg-witness" class="cfg-toggle mt-0.5 w-4 h-4 accent-sky-500 cursor-pointer" />
+            <div class="text-xs">
+              <div class="font-bold text-sky-300">👁️ Nhân chứng <span class="text-[10px] text-sky-200/80">(Phe Điều tra)</span></div>
+              <p class="text-gray-400 mt-0.5">Biết nhóm Hung thủ; có pha Lật kèo cuối game.</p>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-teal-950/30 border border-teal-500/30 cursor-pointer">
+            <input type="checkbox" id="cfg-labtech" class="cfg-toggle mt-0.5 w-4 h-4 accent-teal-500 cursor-pointer" />
+            <div class="text-xs">
+              <div class="font-bold text-teal-300">🔬 Kỹ thuật viên pháp y</div>
+              <p class="text-gray-400 mt-0.5">Biết trước 1 trong 2 lá đáp án thật.</p>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-amber-950/30 border border-amber-500/30 cursor-pointer">
+            <input type="checkbox" id="cfg-consultant" class="cfg-toggle mt-0.5 w-4 h-4 accent-amber-500 cursor-pointer" />
+            <div class="text-xs">
+              <div class="font-bold text-amber-300">🧠 Cố vấn điều tra</div>
+              <p class="text-gray-400 mt-0.5">Có 2 lượt bấm nút Điều tra.</p>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-indigo-950/30 border border-indigo-500/30 cursor-pointer">
+            <input type="checkbox" id="cfg-insideman" class="cfg-toggle mt-0.5 w-4 h-4 accent-indigo-500 cursor-pointer" />
+            <div class="text-xs">
+              <div class="font-bold text-indigo-300">🕶️ Đặc vụ chìm</div>
+              <p class="text-gray-400 mt-0.5">Lẫn vào danh sách nghi phạm của Nhân chứng.</p>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-purple-950/35 border border-purple-400/45 cursor-pointer">
+            <input type="checkbox" id="cfg-expansion-deck" checked class="cfg-toggle mt-0.5 w-4 h-4 accent-purple-500 cursor-pointer" />
+            <div class="text-xs">
+              <div class="font-bold text-purple-200">🃏 Bộ bài Mở Rộng</div>
+              <p class="text-gray-300 mt-0.5">84 Hung khí, 84 Vật chứng & 26 Ô vàng.</p>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Start Game Footer -->
+      <div class="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p class="text-xs text-gray-400 text-center sm:text-left">Cần từ 4 đến 12 người (có thể thêm Bot) để bắt đầu.</p>
+        <button
+          id="btn-host-start-game"
+          disabled
+          class="hidden w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white font-extrabold text-sm sm:text-base uppercase tracking-wider border border-amber-400/50 shadow-lg transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+        >
+          BẮT ĐẦU VÁN CHƠI →
+        </button>
+        <span id="guest-waiting-badge" class="hidden px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold text-center">
+          ⏳ Đang chờ Chủ phòng bắt đầu ván chơi...
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MÀN HÌNH 3: TRANG HUNG THỦ ==================== -->
+  <section id="scene-murderer" class="scene min-h-[100dvh] w-full flex-col items-center justify-between p-5 safe-pt safe-pb relative overflow-x-clip">
+    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(225,29,72,0.28)_0%,rgba(11,13,19,0.97)_70%)]"></div>
+
+    <div class="relative z-10 w-full max-w-xl flex items-center justify-between">
+      <span class="px-3 py-1 rounded-full bg-rose-950/85 border border-rose-500/45 text-rose-300 text-xs font-bold uppercase tracking-widest">
+        Pha 1 • Gây Án Bí Mật
+      </span>
+      <span id="m-scene-room-code" class="font-mono text-xs px-3 py-1 rounded-full bg-black/55 border border-white/15 text-amber-300 font-bold">
+        PHÒNG: ------
+      </span>
+    </div>
+
+    <div id="m-scene-center" class="relative z-10 max-w-lg w-full text-center flex flex-col items-center my-auto py-6"></div>
+    <div id="m-scene-footer" class="relative z-10 w-full max-w-lg pb-1"></div>
+  </section>
+
+  <!-- ==================== MÀN HÌNH 4: BÀN TRÒN CHƠI GAME ==================== -->
+  <section id="scene-game" class="scene min-h-[100dvh] w-full flex-col safe-pb">
+    <!-- Top HUD with Safe Area -->
+    <header class="sticky top-0 z-30 w-full bg-zinc-950/95 backdrop-blur-md border-b border-amber-500/25 px-3 sm:px-6 pb-2.5 safe-pt shadow-xl">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <span id="hud-room-code" class="font-mono text-[11px] sm:text-xs px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-gray-300 font-bold">
+            ------
+          </span>
+          <span id="hud-round" class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 font-extrabold text-xs">
+            Vòng 1/3
+          </span>
+          <button
+            id="btn-my-role-peek"
+            class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-amber-500/40 text-amber-200 text-xs font-bold transition active:scale-95 cursor-pointer"
+          >
+            🃏 Vai của tôi
+          </button>
+        </div>
+
+        <!-- Synced Timer -->
+        <div class="flex items-center gap-2 bg-black/65 border border-white/10 rounded-2xl px-3 py-1">
+          <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="hud-timer" class="font-mono text-base sm:text-xl font-extrabold text-amber-300 tracking-wider">
+            03:00
+          </span>
+          <span id="hud-timer-status" class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md bg-zinc-800 text-gray-300 font-semibold">
+            Chờ Pháp y
+          </span>
+          <button
+            id="btn-host-skip-timer"
+            class="hidden px-2 py-1 rounded-lg bg-amber-600/25 hover:bg-amber-600/45 text-amber-300 text-[10px] font-bold border border-amber-500/35 transition cursor-pointer"
+          >
+            Hết giờ ⏭
+          </button>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-1.5">
+          <button id="btn-toggle-chat" class="relative px-2.5 py-1.5 rounded-xl bg-sky-950/75 hover:bg-sky-900 text-sky-100 text-xs font-semibold border border-sky-400/40 transition cursor-pointer">
+            💬 Chat
+            <span id="chat-unread-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-md border border-rose-300/60">0</span>
+          </button>
+          <button id="btn-toggle-log" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-200 text-xs font-semibold border border-white/10 transition cursor-pointer">
+            📜 Nhật ký
+          </button>
+          <button id="btn-toggle-sound" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-200 text-xs font-semibold border border-white/10 transition cursor-pointer">
+            🔊
+          </button>
+          <button id="btn-game-leave" class="px-2.5 py-1.5 rounded-xl bg-rose-950/65 hover:bg-rose-900 text-rose-200 text-xs font-semibold border border-rose-500/30 transition cursor-pointer">
+            Rời
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Investigation Mode Banner -->
+    <div id="investigation-banner" class="hidden w-full bg-gradient-to-r from-rose-950 via-rose-900/95 to-amber-950 border-b border-amber-400/60 px-4 py-3 z-20">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 text-center sm:text-left">
+          <span class="inline-flex w-3 h-3 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+          <p class="text-xs sm:text-sm font-bold text-amber-100">
+            Đang ĐIỀU TRA: Hãy bấm vào người chơi phát sáng mà bạn nghi là Hung thủ!
+          </p>
+        </div>
+        <button
+          id="btn-cancel-investigation"
+          class="px-4 py-1.5 rounded-xl bg-black/55 hover:bg-black/85 text-amber-200 text-xs font-bold border border-amber-400/50 transition cursor-pointer"
+        >
+          ✕ Hủy điều tra
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Arena -->
+    <main class="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-5 flex flex-col gap-4">
+      <!-- SECRET INFO PANEL FOR FORENSIC SCIENTIST & ACCOMPLICE (WITH ANTI-PEEK TOGGLE) -->
+      <section id="secret-solution-panel" class="hidden w-full rounded-2xl bg-gradient-to-r from-purple-950/85 via-zinc-900/95 to-rose-950/80 border border-purple-400/50 p-3.5 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span id="secret-panel-icon" class="text-xl">⚖️</span>
+            <p id="secret-panel-title" class="text-[11px] uppercase tracking-wider text-purple-300 font-extrabold">
+              Hồ Sơ Đáp Án Bí Mật
+            </p>
+          </div>
+          <button
+            id="btn-toggle-secret-panel"
+            class="px-3 py-1 rounded-xl bg-black/50 hover:bg-black/80 text-amber-200 text-[11px] font-bold border border-white/15 transition cursor-pointer"
+          >
+            🙈 Ẩn chống nhìn trộm
+          </button>
+        </div>
+        <div id="secret-panel-body" class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <p id="secret-panel-murderer" class="text-sm font-bold text-white"></p>
+          <div id="secret-panel-cards" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+      </section>
+
+      <!-- FORENSIC 6-TILE BOARD -->
+      <section class="w-full rounded-3xl table-felt border border-amber-500/30 p-3.5 sm:p-5 shadow-2xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 mb-3 border-b border-white/10">
+          <div class="flex items-start gap-2.5">
+            <span class="text-2xl leading-none mt-0.5">⚖️</span>
+            <div>
+              <h3 class="font-serif-title text-base sm:text-lg font-extrabold text-amber-300 tracking-wide">
+                BẢNG 6 Ô GỢI Ý HIỆN TRƯỜNG
+              </h3>
+              <p id="forensic-board-subtitle" class="text-xs text-gray-300 mt-0.5">
+                Đang chờ Pháp y chọn gợi ý...
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="hint-progress-badge" class="px-3 py-1 rounded-full bg-black/60 border border-amber-500/40 text-amber-200 text-xs font-bold">
+              Đã chọn: 0/6
+            </span>
+            <button
+              id="btn-forensic-start-round"
+              class="hidden px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold uppercase tracking-wide border border-emerald-300/50 shadow-lg transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              ▶ Xác nhận & Bắt đầu Vòng
+            </button>
+          </div>
+        </div>
+
+        <!-- 1-Minute Forensic Countdown Bar -->
+        <div id="forensic-countdown-bar" class="hidden mb-3.5 p-2.5 rounded-2xl bg-black/55 border border-amber-400/45">
+          <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+            <span id="forensic-countdown-text" class="font-bold text-amber-200">
+              ⏳ Pháp y có 60 giây để chọn gợi ý...
+            </span>
+            <span id="forensic-countdown-sec" class="font-mono font-extrabold text-amber-300">
+              01:00
+            </span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+            <div id="forensic-countdown-progress" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div id="forensic-tiles-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5"></div>
+      </section>
+
+      <!-- PLAYERS ROUNDTABLE GRID -->
+      <section class="w-full">
+        <div id="players-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+      </section>
+    </main>
+  </section>
+
+  <!-- ==================== LOG DRAWER, CHAT DRAWER, MODAL & TOAST ==================== -->
+  <div id="log-backdrop" class="hidden drawer-backdrop"></div>
+  <div id="log-drawer" class="hidden solid-drawer w-full sm:w-96 max-w-[94vw] border-l border-[#2a3552] shadow-2xl flex flex-col">
+    <div class="solid-drawer-header flex items-center justify-between px-4 pb-3 safe-pt border-b border-[#2a3552]">
+      <div>
+        <h3 class="font-serif-title text-lg font-bold text-amber-300">📜 Nhật Ký Vụ Án</h3>
+        <p class="text-[11px] text-slate-400">Tổng hợp gợi ý & diễn biến thời gian thực</p>
+      </div>
+      <button id="btn-close-log" class="w-9 h-9 rounded-xl bg-[#181f33] hover:bg-[#232d4a] border border-[#2a3552] text-slate-200 hover:text-white font-bold flex items-center justify-center cursor-pointer">✕</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-4 safe-pb" id="log-list-wrapper">
+      <!-- Hộp tóm tắt Các gợi ý đã chốt -->
+      <div class="rounded-2xl p-3.5 bg-[#141a2b] border border-amber-500/35">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">📌 Các gợi ý đã chốt</h4>
+          <span id="log-hints-count" class="text-[10px] px-2 py-0.5 rounded-full bg-[#1e2740] text-amber-200 font-bold border border-amber-500/30">0 gợi ý</span>
+        </div>
+        <div id="log-hints-summary" class="flex flex-wrap gap-1.5 text-xs">
+          <span class="text-slate-400 text-[11px]">Chưa có gợi ý nào được Pháp y chọn.</span>
+        </div>
+      </div>
+
+      <!-- Dòng thời gian sự kiện -->
+      <div>
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">🕒 Diễn biến vụ án</h4>
+        <div id="log-list" class="space-y-2.5 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT DRAWER -->
+  <div id="chat-backdrop" class="hidden drawer-backdrop"></div>
+  <div id="chat-drawer" class="hidden solid-drawer w-full sm:w-96 max-w-[96vw] border-l border-[#2a3552] shadow-2xl flex flex-col h-[100dvh]">
+    <div class="solid-drawer-header flex items-center justify-between px-4 pb-3 safe-pt border-b border-[#2a3552] shrink-0">
+      <div>
+        <h3 class="font-serif-title text-lg font-bold text-sky-300">💬 Thảo Luận Phòng</h3>
+        <p class="text-[11px] text-slate-400">Tất cả người chơi đều có thể nhắn tin</p>
+      </div>
+      <button id="btn-close-chat" class="w-9 h-9 rounded-xl bg-[#181f33] hover:bg-[#232d4a] border border-[#2a3552] text-slate-200 hover:text-white font-bold flex items-center justify-center cursor-pointer">✕</button>
+    </div>
+
+    <div id="chat-messages-list" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-[#0e121f]"></div>
+
+    <!-- Quick Replies & Input -->
+    <div class="shrink-0 bg-[#121829] border-t border-[#2a3552] p-3 safe-pb space-y-2">
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button data-quick-msg="Nghi lắm!" class="btn-quick-chat shrink-0 px-2.5 py-1 rounded-full bg-[#181f33] hover:bg-[#243050] border border-[#2a3552] text-[11px] font-semibold text-amber-200 cursor-pointer">🤨 Nghi lắm!</button>
+        <button data-quick-msg="Pháp y xem lại đi" class="btn-quick-chat shrink-0 px-2.5 py-1 rounded-full bg-[#181f33] hover:bg-[#243050] border border-[#2a3552] text-[11px] font-semibold text-sky-200 cursor-pointer">⚖️ Pháp y xem lại đi</button>
+        <button data-quick-msg="Chốt đi anh em!" class="btn-quick-chat shrink-0 px-2.5 py-1 rounded-full bg-[#181f33] hover:bg-[#243050] border border-[#2a3552] text-[11px] font-semibold text-emerald-200 cursor-pointer">🎯 Chốt đi anh em!</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <input
+          id="input-chat-msg"
+          type="text"
+          maxlength="200"
+          placeholder="Nhập tin nhắn thảo luận..."
+          class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#0a0d17] border border-[#2a3552] focus:border-sky-400 text-slate-100 text-sm outline-none"
+        />
+        <button
+          id="btn-send-chat"
+          class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm border border-sky-400/40 transition active:scale-95 cursor-pointer shrink-0"
+        >
+          Gửi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-content" class="w-full max-w-2xl bg-zinc-950 border border-amber-500/40 rounded-3xl shadow-2xl p-5 sm:p-6 max-h-[88dvh] overflow-y-auto"></div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- ==================== FIREBASE v10 MODULAR SDK & GAME LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    /*************************************************************************
+     * 1. CẤU HÌNH FIREBASE TRỰC TIẾP (HOẠT ĐỘNG ĐỘC LẬP TRÊN TIINY.HOST / APK)
+     *************************************************************************/
+    const firebaseConfig = {
+      apiKey: "AIzaSyCIOYUVSxjmVHjIFtLJp2poH102_QUK7ew",
+      authDomain: "deception-bg-355d5.firebaseapp.com",
+      projectId: "deception-bg-355d5",
+      storageBucket: "deception-bg-355d5.firebasestorage.app",
+      messagingSenderId: "576967281977",
+      appId: "1:576967281977:web:6b458060368a88205aece8",
+      measurementId: "G-E7LWKYF14N"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    let currentUser = null;
+
+    // Keys lưu trữ cục bộ để giữ tên & tự động kết nối lại phòng khi tải lại trang
+    const STORAGE_KEYS = {
+      NAME: "deception_hk_player_name",
+      ROOM: "deception_hk_room_code",
+      UID: "deception_hk_uid"
+    };
+
+    function savePlayerName(name) {
+      try {
+        if (name && name.trim()) {
+          localStorage.setItem(STORAGE_KEYS.NAME, name.trim());
+        }
+      } catch (e) {}
+    }
+
+    function loadSavedPlayerName() {
+      try {
+        return localStorage.getItem(STORAGE_KEYS.NAME) || "";
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function saveRoomCode(code) {
+      try {
+        if (code) localStorage.setItem(STORAGE_KEYS.ROOM, code);
+      } catch (e) {}
+    }
+
+    function clearSavedRoomCode() {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.ROOM);
+      } catch (e) {}
+    }
+
+    function getRoomRef(roomCode) {
+      return doc(db, "deception_rooms", roomCode);
+    }
+
+    async function tryAutoReconnect(user) {
+      let savedRoom = null;
+      try {
+        savedRoom = localStorage.getItem(STORAGE_KEYS.ROOM);
+      } catch (e) {}
+      if (!savedRoom || !user) return;
+
+      try {
+        const snap = await getDoc(getRoomRef(savedRoom));
+        if (!snap.exists()) {
+          clearSavedRoomCode();
+          return;
+        }
+        const data = snap.data();
+        const isInRoom = Array.isArray(data.players) && data.players.some(p => p.uid === user.uid);
+        if (isInRoom) {
+          subscribeToRoom(savedRoom);
+          showToast(`Đã tự động kết nối lại phòng ${savedRoom}!`, "success");
+        } else {
+          clearSavedRoomCode();
+        }
+      } catch (err) {
+        console.error("Auto-reconnect error:", err);
+      }
+    }
+
+    async function initFirebaseAuth() {
+      const statusPill = document.getElementById("auth-status-pill");
+      const startBtn = document.getElementById("btn-go-lobby");
+      try {
+        await signInAnonymously(auth);
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            try {
+              localStorage.setItem(STORAGE_KEYS.UID, user.uid);
+            } catch (e) {}
+            statusPill.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span class="text-emerald-300">Đã kết nối máy chủ trực tuyến</span>`;
+            startBtn.disabled = false;
+            document.getElementById("my-uid-display").textContent = `ID thiết bị: ${user.uid}`;
+            tryAutoReconnect(user);
+          }
+        });
+      } catch (err) {
+        console.error("Firebase Auth Error:", err);
+        let msg = "Lỗi kết nối máy chủ trực tuyến.";
+        if (err.code === "auth/operation-not-allowed") {
+          msg = "Chưa bật đăng nhập Ẩn danh (Anonymous) trong Firebase Authentication.";
+        } else if (err.code === "auth/network-request-failed") {
+          msg = "Không có kết nối mạng. Hãy kiểm tra Wi-Fi / 4G.";
+        }
+        statusPill.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span class="text-rose-300">${msg}</span>`;
+      }
+    }
+
+    function translateFirestoreError(err) {
+      if (!err) return "Đã xảy ra lỗi không xác định.";
+      if (err.code === "permission-denied") {
+        return "Bị từ chối quyền Firestore! Hãy kiểm tra Firestore Database đang ở chế độ Test mode.";
+      }
+      if (err.code === "unavailable") {
+        return "Mất kết nối mạng tới máy chủ. Vui lòng thử lại!";
+      }
+      return `Lỗi máy chủ: ${err.message || err.code}`;
+    }
+
+    /*************************************************************************
+     * 2. RUNG PHẢN HỒI (HAPTIC) & ÂM THANH (WEB AUDIO API)
+     *************************************************************************/
+    function triggerVibrate(pattern = 35) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+      } catch (e) {}
+    }
+
+    const audioCtx = {
+      ctx: null,
+      enabled: true,
+      play(type) {
+        if (!this.enabled) return;
+        try {
+          if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          if (!this.ctx) return;
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          const now = this.ctx.currentTime;
+          if (type === "click") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(320, now + 0.06);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.start(now); osc.stop(now + 0.06);
+          } else if (type === "reveal") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(330, now);
+            osc.frequency.exponentialRampToValueAtTime(660, now + 0.22);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+          } else if (type === "win") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(554, now + 0.12);
+            osc.frequency.setValueAtTime(659, now + 0.24);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
+          } else if (type === "fail") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+          }
+        } catch (e) {}
+      }
+    };
+
+    /*************************************************************************
+     * 3. KHO DỮ LIỆU: 84 HUNG KHÍ + 84 VẬT CHỨNG + 26 Ô HIỆN TRƯỜNG MÀU VÀNG
+     *************************************************************************/
+    const BASE_CLUES = [
+      { name: "Nhẫn cưới", icon: "💍" }, { name: "Chìa khóa gãy", icon: "🗝️" },
+      { name: "Đồng hồ vỡ", icon: "⌚" }, { name: "Vé máy bay", icon: "🎫" },
+      { name: "Khăn dính máu", icon: "🧻" }, { name: "Thư tuyệt mệnh", icon: "✉️" },
+      { name: "Kính mắt nứt", icon: "👓" }, { name: "Bật lửa bạc", icon: "🔥" },
+      { name: "Tờ tiền rách", icon: "💵" }, { name: "Vỏ đạn đồng", icon: "🔩" },
+      { name: "Lược gãy răng", icon: "🪮" }, { name: "USB bí mật", icon: "💾" },
+      { name: "Điện thoại khóa", icon: "📱" }, { name: "Hộ chiếu giả", icon: "🛂" },
+      { name: "Ảnh chụp cũ", icon: "🖼️" }, { name: "Vòng cổ ngọc", icon: "📿" },
+      { name: "Găng tay da", icon: "🧤" }, { name: "Lọ nước hoa", icon: "🧴" },
+      { name: "Thẻ khách sạn", icon: "💳" }, { name: "Hóa đơn quán bar", icon: "🧾" },
+      { name: "Vết son môi", icon: "💄" }, { name: "Sổ tay mật", icon: "📓" },
+      { name: "Bông tai vàng", icon: "✨" }, { name: "Mẩu thuốc lá", icon: "🚬" },
+      { name: "Dấu vân tay", icon: "🖐️" }, { name: "Chiếc giày lẻ", icon: "👞" },
+      { name: "Tấm bản đồ", icon: "🗺️" }, { name: "Mặt nạ hóa trang", icon: "🎭" },
+      { name: "Hộp thuốc rỗng", icon: "💊" }, { name: "Bút máy mực đỏ", icon: "🖋️" },
+      { name: "Viên kim cương", icon: "💎" }, { name: "Tờ báo cũ", icon: "📰" },
+      { name: "Chai rượu vang", icon: "🍷" }, { name: "Ly thủy tinh vỡ", icon: "🥃" },
+      { name: "Khẩu trang y tế", icon: "😷" }, { name: "Băng cá nhân", icon: "🩹" },
+      { name: "Tập hồ sơ mật", icon: "📁" }, { name: "Đèn pin mini", icon: "🔦" },
+      { name: "Cà vạt lụa", icon: "👔" }, { name: "Ví da rỗng", icon: "👛" },
+      { name: "Huy hiệu cảnh sát", icon: "🛡️" }, { name: "Bản di chúc", icon: "📜" },
+      { name: "Hoa hồng khô", icon: "🥀" }, { name: "Đồng xu cổ", icon: "🪙" },
+      { name: "Tai nghe đứt", icon: "🎧" }, { name: "Lá bài Át Bích", icon: "♠️" },
+      { name: "Hộp diêm ướt", icon: "🧨" }, { name: "Còi kim loại", icon: "📯" },
+      { name: "Khăn choàng cổ", icon: "🧣" }, { name: "Chiếc mũ đen", icon: "🎩" },
+      { name: "Ô dù bị rách", icon: "☂️" }, { name: "Cặp táp khóa", icon: "💼" },
+      { name: "Máy ảnh phim", icon: "📷" }, { name: "Kính lúp vỡ", icon: "🔎" },
+      { name: "Chìa khóa xe", icon: "🔑" }, { name: "Bình giữ nhiệt", icon: "🫖" }
+    ];
+
+    const EXPANSION_CLUES = [
+      { name: "Máy ghi âm ẩn", icon: "🎙️", exp: true }, { name: "Thẻ từ bảo mật", icon: "🪪", exp: true },
+      { name: "Bản vẽ két sắt", icon: "📐", exp: true }, { name: "Viên đạn bạc", icon: "🪙", exp: true },
+      { name: "Con dấu sáp đỏ", icon: "💮", exp: true }, { name: "Chip theo dõi GPS", icon: "📡", exp: true },
+      { name: "Mật thư mã hóa", icon: "🔐", exp: true }, { name: "Lọ mực vô hình", icon: "🧪", exp: true },
+      { name: "Tấm vé tàu đêm", icon: "🚆", exp: true }, { name: "Chìa khóa két sắt", icon: "🔏", exp: true },
+      { name: "Băng cassette cũ", icon: "📼", exp: true }, { name: "Kính nhìn đêm", icon: "🥽", exp: true },
+      { name: "Ổ cứng di động", icon: "💽", exp: true }, { name: "Hộp nhạc hỏng", icon: "🎶", exp: true },
+      { name: "Khuy áo bị đứt", icon: "🔘", exp: true }, { name: "Lông vũ đen", icon: "🪶", exp: true },
+      { name: "Mảnh gốm vỡ", icon: "🏺", exp: true }, { name: "Sợi dây chuyền đứt", icon: "⛓️", exp: true },
+      { name: "Tờ séc chưa ký", icon: "📃", exp: true }, { name: "La bàn bị nhiễu", icon: "🧭", exp: true },
+      { name: "Lọ tro tàn", icon: "⚱️", exp: true }, { name: "Thẻ nhớ microSD", icon: "💳", exp: true },
+      { name: "Đôi đũa ngà", icon: "🥢", exp: true }, { name: "Mảnh vải nhung", icon: "🧵", exp: true },
+      { name: "Bật lửa Zippo", icon: "🎇", exp: true }, { name: "Bản sao chìa khóa", icon: "🗝️", exp: true },
+      { name: "Thẻ thành viên VIP", icon: "🎟️", exp: true }, { name: "Đèn laser đỏ", icon: "🔦", exp: true }
+    ];
+
+    const BASE_MEANS = [
+      { name: "Dao găm", icon: "🗡️" }, { name: "Súng lục", icon: "🔫" },
+      { name: "Thuốc độc", icon: "☠️" }, { name: "Dây thừng", icon: "🪢" },
+      { name: "Gậy bóng chày", icon: "⚾" }, { name: "Búa đinh", icon: "🔨" },
+      { name: "Kéo sắc", icon: "✂️" }, { name: "Gối ngạt thở", icon: "🛏️" },
+      { name: "Khí gas độc", icon: "💨" }, { name: "Điện giật", icon: "⚡" },
+      { name: "Chai thủy tinh", icon: "🍾" }, { name: "Rìu nhỏ", icon: "🪓" },
+      { name: "Kim tiêm độc", icon: "💉" }, { name: "Axit ăn mòn", icon: "🧪" },
+      { name: "Cờ lê sắt", icon: "🔧" }, { name: "Gạch nặng", icon: "🧱" },
+      { name: "Kiếm Nhật", icon: "⚔️" }, { name: "Thuốc ngủ liều cao", icon: "💊" },
+      { name: "Xô từ lầu cao", icon: "🏢" }, { name: "Cung tên", icon: "🏹" },
+      { name: "Đá tảng", icon: "🪨" }, { name: "Dao bếp", icon: "🔪" },
+      { name: "Bình chữa cháy", icon: "🧯" }, { name: "Chảo gang", icon: "🍳" },
+      { name: "Dây xích sắt", icon: "⛓️" }, { name: "Nước sôi", icon: "♨️" },
+      { name: "Thuốc trừ sâu", icon: "🧴" }, { name: "Khói ngạt", icon: "🌫️" },
+      { name: "Tua vít dài", icon: "🪛" }, { name: "Gậy đánh golf", icon: "🏌️" },
+      { name: "Mảnh gương sắc", icon: "🪞" }, { name: "Rượu pha độc", icon: "🍸" },
+      { name: "Đốt cháy", icon: "🔥" }, { name: "Đẩy xuống nước", icon: "🌊" },
+      { name: "Bình hoa nặng", icon: "🏺" }, { name: "Cưa tay", icon: "🪚" },
+      { name: "Độc rắn", icon: "🐍" }, { name: "Nấm độc", icon: "🍄" },
+      { name: "Dây cáp điện", icon: "🔌" }, { name: "Chân đèn đồng", icon: "🕯️" },
+      { name: "Xẻng làm vườn", icon: "⛏️" }, { name: "Khăn tẩm thuốc mê", icon: "🧻" },
+      { name: "Bom hẹn giờ", icon: "💣" }, { name: "Cần câu móc", icon: "🎣" },
+      { name: "Bánh xe đè", icon: "🛞" }, { name: "Cọc gỗ nhọn", icon: "🪵" },
+      { name: "Gậy sắt rút", icon: "🦯" }, { name: "Chai thuốc tẩy", icon: "🧼" },
+      { name: "Vật nặng rơi", icon: "🏋️" }, { name: "Súng điện", icon: "🔋" },
+      { name: "Búa tạ", icon: "⚒️" }, { name: "Kìm cộng lực", icon: "🗜️" },
+      { name: "Nhện độc", icon: "🕷️" }, { name: "Bọ cạp độc", icon: "🦂" },
+      { name: "Đinh đóng tường", icon: "📌" }, { name: "Dao cạo râu", icon: "🪒" }
+    ];
+
+    const EXPANSION_MEANS = [
+      { name: "Súng giảm thanh", icon: "🔫", exp: true }, { name: "Dây đàn piano", icon: "🎻", exp: true },
+      { name: "Phi tiêu tẩm độc", icon: "🎯", exp: true }, { name: "Khí Nitơ lỏng", icon: "❄️", exp: true },
+      { name: "Bẫy gấu sắt", icon: "🪤", exp: true }, { name: "Mìn định hướng", icon: "💥", exp: true },
+      { name: "Dao mổ phẫu thuật", icon: "🩺", exp: true }, { name: "Súng bắn đinh", icon: "🛠️", exp: true },
+      { name: "Độc cá nóc", icon: "🐡", exp: true }, { name: "Cắt phanh xe", icon: "🚗", exp: true },
+      { name: "Cưa máy mini", icon: "⚙️", exp: true }, { name: "Ống tiêm khí", icon: "💉", exp: true },
+      { name: "Sóng siêu âm", icon: "📶", exp: true }, { name: "Dây thòng lọng", icon: "➰", exp: true },
+      { name: "Thuốc độc Xyanua", icon: "⚗️", exp: true }, { name: "Móc câu thịt", icon: "🪝", exp: true },
+      { name: "Bình oxy nổ", icon: "🧯", exp: true }, { name: "Đẩy xuống thang máy", icon: "🛗", exp: true },
+      { name: "Độc thạch tín", icon: "☠️", exp: true }, { name: "Gậy đánh bi-a", icon: "🎱", exp: true },
+      { name: "Túi nilon ngạt", icon: "🛍️", exp: true }, { name: "Súng trường bắn tỉa", icon: "🔭", exp: true },
+      { name: "Lưỡi hái nhỏ", icon: "🌙", exp: true }, { name: "Khí clo độc", icon: "☣️", exp: true },
+      { name: "Tượng đồng nặng", icon: "🗿", exp: true }, { name: "Dây thép gai", icon: "⛓️", exp: true },
+      { name: "Độc lá ngón", icon: "🌿", exp: true }, { name: "Súng pháo sáng", icon: "🎆", exp: true }
+    ];
+
+    const CAUSE_OF_DEATH_TILE = {
+      id: "cause", title: "Nguyên nhân tử vong", type: "cause",
+      options: ["Ngạt thở", "Chấn thương nặng", "Mất máu nhiều", "Bệnh lý / Đột quỵ", "Trúng độc", "Tai nạn"]
+    };
+
+    const BASE_LOCATIONS = [
+      { id: "loc1", title: "Địa điểm gây án", type: "location", options: ["Phòng ngủ", "Nhà bếp", "Phòng khách", "Nhà vệ sinh", "Ban công / Sân thượng", "Hầm để xe / Kho"] },
+      { id: "loc2", title: "Địa điểm gây án", type: "location", options: ["Khách sạn", "Quán Bar", "Văn phòng", "Bệnh viện", "Bến cảng", "Con hẻm tối"] },
+      { id: "loc3", title: "Địa điểm gây án", type: "location", options: ["Công viên", "Nhà ga tàu điện", "Trung tâm thương mại", "Trường học", "Biệt thự", "Nhà hàng"] }
+    ];
+
+    const EXPANSION_LOCATIONS = [
+      { id: "loc4", title: "Địa điểm [MR]", type: "location", exp: true, options: ["Sòng bạc ngầm", "Du thuyền sang", "Phòng thí nghiệm", "Rạp hát cũ", "Kho container", "Tầng hầm bí mật"] },
+      { id: "loc5", title: "Địa điểm [MR]", type: "location", exp: true, options: ["Sân bay tư nhân", "Bảo tàng cổ vật", "Trại giam", "Khu phố đèn đỏ", "Thang máy cao ốc", "Đảo hoang"] }
+    ];
+
+    const BASE_YELLOW_SCENES = [
+      { id: "y1", title: "Thời gian gây án", options: ["Rạng sáng", "Buổi sáng", "Buổi trưa", "Buổi chiều", "Buổi tối", "Nửa đêm"] },
+      { id: "y2", title: "Dấu vết để lại", options: ["Dấu vân tay", "Vết máu", "Dấu giày", "Tóc / Sợi vải", "Mùi lạ", "Không dấu vết"] },
+      { id: "y3", title: "Động cơ gây án", options: ["Tiền bạc", "Tình ái", "Thù hận", "Bịt đầu mối", "Ghen tị", "Ngẫu nhiên"] },
+      { id: "y4", title: "Tình trạng hiện trường", options: ["Rất gọn gàng", "Hỗn loạn", "Có dấu giằng co", "Bị lau dọn", "Bị dàn dựng", "Khóa trái từ trong"] },
+      { id: "y5", title: "Thời tiết lúc đó", options: ["Nắng gắt", "Mưa to", "Sương mù", "Gió lớn", "Lạnh giá", "Trời quang"] },
+      { id: "y6", title: "Đặc điểm hung thủ", options: ["Bình tĩnh", "Nóng nảy", "Thông minh", "Khỏe mạnh", "Thận trọng", "Điên cuồng"] },
+      { id: "y7", title: "Quan hệ nạn nhân", options: ["Người thân", "Bạn bè", "Đồng nghiệp", "Người yêu", "Kẻ thù", "Người lạ"] },
+      { id: "y8", title: "Tư thế nạn nhân", options: ["Nằm sấp", "Nằm ngửa", "Ngồi tựa", "Gục trên bàn", "Bị trói", "Bị giấu kín"] },
+      { id: "y9", title: "Âm thanh phát ra", options: ["Tiếng hét", "Tiếng súng", "Tiếng đổ vỡ", "Tiếng cãi vã", "Tiếng bước chân", "Hoàn toàn im lặng"] },
+      { id: "y10", title: "Khu vực Hồng Kông", options: ["Trung tâm phố", "Khu ổ chuột", "Cảng biển", "Khách sạn sang", "Biệt thự núi", "Con hẻm tối"] },
+      { id: "y11", title: "Thời lượng vụ án", options: ["Vài giây", "Vài phút", "Nửa tiếng", "Hàng giờ", "Nhiều ngày", "Không xác định"] },
+      { id: "y12", title: "Biểu cảm nạn nhân", options: ["Hoảng sợ", "Bình thản", "Đau đớn", "Ngạc nhiên", "Giận dữ", "Mắt mở trừng"] },
+      { id: "y13", title: "Cách thức tiếp cận", options: ["Bất ngờ từ sau", "Đối diện trực tiếp", "Đột nhập", "Hẹn gặp trước", "Lừa gạt", "Phục kích"] },
+      { id: "y14", title: "Mùi hương hiện trường", options: ["Mùi máu tanh", "Mùi hóa chất", "Mùi nước hoa", "Mùi khói", "Mùi rượu", "Không có mùi"] },
+      { id: "y15", title: "Ánh sáng hiện trường", options: ["Tối om", "Đèn mờ", "Đèn sáng rực", "Ánh đèn đường", "Ánh nắng", "Đèn nhấp nháy"] },
+      { id: "y16", title: "Dấu hiệu bất thường", options: ["Cửa sổ mở", "Mất tài sản", "Điện thoại mất", "Camera bị tắt", "Thư để lại", "Đồ vật bị dịch chuyển"] }
+    ];
+
+    const EXPANSION_YELLOW_SCENES = [
+      { id: "ye1", title: "Tốc độ gây án [MR]", exp: true, options: ["Chớp nhoáng", "Lên kế hoạch kỹ", "Chậm rãi", "Bộc phát", "Kéo dài", "Liên hoàn"] },
+      { id: "ye2", title: "Chất liệu liên quan [MR]", exp: true, options: ["Kim loại", "Thủy tinh", "Gỗ / Giấy", "Nhựa / Cao su", "Vải / Da", "Chất lỏng / Khí"] },
+      { id: "ye3", title: "Kích thước vật [MR]", exp: true, options: ["Rất nhỏ (bỏ túi)", "Cầm một tay", "Cầm hai tay", "Cồng kềnh", "Dài & mảnh", "Không hình dạng"] },
+      { id: "ye4", title: "Camera an ninh [MR]", exp: true, options: ["Bị che khuất", "Bị cắt điện", "Ghi hình mờ", "Bị xóa dữ liệu", "Không có camera", "Quay thấy bóng đen"] },
+      { id: "ye5", title: "Nghề nghiệp nạn nhân [MR]", exp: true, options: ["Doanh nhân", "Bác sĩ", "Nghệ sĩ", "Cảnh sát", "Nhà báo", "Thế giới ngầm"] },
+      { id: "ye6", title: "Hành động trước chết [MR]", exp: true, options: ["Đang ăn uống", "Đang ngủ", "Đang gọi điện", "Đang bỏ chạy", "Đang làm việc", "Đang giao dịch"] },
+      { id: "ye7", title: "Màu sắc nổi bật [MR]", exp: true, options: ["Đỏ / Đen", "Trắng / Bạc", "Vàng / Nâu", "Xanh dương", "Xanh lá", "Trong suốt"] },
+      { id: "ye8", title: "Nhân chứng gần đó [MR]", exp: true, options: ["Không có ai", "Hàng xóm", "Bảo vệ", "Người qua đường", "Tài xế taxi", "Thú cưng"] },
+      { id: "ye9", title: "Trạng thái khóa cửa [MR]", exp: true, options: ["Khóa trong", "Bị phá khóa", "Mở toang", "Khóa bằng thẻ từ", "Khóa mật mã", "Không có cửa"] },
+      { id: "ye10", title: "Độ tinh vi vụ án [MR]", exp: true, options: ["Rất chuyên nghiệp", "Khá vụng về", "Giống tai nạn", "Giống tự sát", "Có đồng phạm", "Bị gián đoạn"] }
+    ];
+
+    const ROLE_META = {
+      forensic: { label: "Pháp y", team: "good", icon: "⚖️" },
+      murderer: { label: "Hung thủ", team: "evil", icon: "🔪" },
+      accomplice: { label: "Đồng phạm", team: "evil", icon: "🤝" },
+      witness: { label: "Nhân chứng", team: "good", icon: "👁️" },
+      labtech: { label: "Kỹ thuật viên", team: "good", icon: "🔬" },
+      consultant: { label: "Cố vấn điều tra", team: "good", icon: "🧠" },
+      insideman: { label: "Đặc vụ chìm", team: "good", icon: "🕶️" },
+      investigator: { label: "Điều tra viên", team: "good", icon: "🕵️" }
+    };
+
+    /*************************************************************************
+     * 4. TRẠNG THÁI CỤC BỘ (LOCAL CLIENT STATE)
+     *************************************************************************/
+    const local = {
+      currentScene: "scene-start",
+      roomCode: null,
+      roomData: null,
+      unsubscribeRoom: null,
+      investigating: false,
+      secretPanelHidden: false,
+      timerTickInterval: null,
+      botActionPending: false,
+      lastRenderedPhase: null,
+      lastLogCount: 0,
+      chatOpen: false,
+      lastReadChatCount: 0
+    };
+
+    /*************************************************************************
+     * 5. TIỆN ÍCH (UTILITIES)
+     *************************************************************************/
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "HK";
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function formatTime(sec) {
+      const clamped = Math.max(0, Math.floor(sec));
+      const m = Math.floor(clamped / 60).toString().padStart(2, "0");
+      const s = (clamped % 60).toString().padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        triggerVibrate(25);
+        showToast(`Đã sao chép mã phòng: ${text}`, "success");
+      } catch (e) {
+        showToast("Không thể sao chép tự động, hãy ghi nhớ mã phòng!", "warning");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const colors = {
+        info: "bg-zinc-900/95 border-amber-500/50 text-amber-100",
+        success: "bg-emerald-950/95 border-emerald-400/60 text-emerald-100",
+        error: "bg-rose-950/95 border-rose-400/60 text-rose-100",
+        warning: "bg-amber-950/95 border-amber-400/60 text-amber-100"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-2xl text-xs sm:text-sm font-semibold text-center transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove("opacity-0", "translate-y-2"));
+      setTimeout(() => {
+        el.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function openModal(html) {
+      document.getElementById("modal-content").innerHTML = html;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      document.getElementById("modal-backdrop").classList.add("hidden");
+    }
+
+    function switchScene(targetId) {
+      if (local.currentScene === targetId) return;
+      const currentEl = document.getElementById(local.currentScene);
+      const targetEl = document.getElementById(targetId);
+      if (!targetEl) return;
+      currentEl.classList.remove("visible");
+      setTimeout(() => {
+        currentEl.classList.remove("active");
+        targetEl.classList.add("active");
+        local.currentScene = targetId;
+        requestAnimationFrame(() => targetEl.classList.add("visible"));
+      }, 200);
+    }
+
+    function getMyPlayer() {
+      if (!local.roomData || !currentUser) return null;
+      return local.roomData.players.find(p => p.uid === currentUser.uid) || null;
+    }
+
+    function isHost() {
+      return Boolean(local.roomData && currentUser && local.roomData.hostUid === currentUser.uid);
+    }
+
+    /*************************************************************************
+     * 6. TẠO PHÒNG, VÀO PHÒNG & ĐỒNG BỘ THỜI GIAN THỰC
+     *************************************************************************/
+    async function createRoom() {
+      if (!currentUser) return;
+      const nameInput = document.getElementById("input-player-name").value.trim();
+      const playerName = nameInput || loadSavedPlayerName() || `Thám tử ${Math.floor(10 + Math.random() * 89)}`;
+      savePlayerName(playerName);
+      document.getElementById("input-player-name").value = playerName;
+      const roomCode = generateRoomCode();
+
+      const newRoom = {
+        code: roomCode,
+        hostUid: currentUser.uid,
+        phase: "LOBBY",
+        createdAt: Date.now(),
+        settings: {
+          useExpansionDeck: true,
+          accomplice: false,
+          witness: false,
+          labtech: false,
+          consultant: false,
+          insideman: false
+        },
+        players: [
+          {
+            uid: currentUser.uid,
+            name: playerName,
+            isBot: false,
+            role: null,
+            clues: [],
+            means: [],
+            investigationsLeft: 1
+          }
+        ],
+        solution: { murdererUid: null, clue: null, means: null, labTechRevealType: "clue" },
+        tiles: [],
+        unusedYellowTiles: [],
+        round: 1,
+        maxRounds: 3,
+        forensicDeadline: null,
+        timerEndAt: null,
+        winnerTeam: null,
+        endReason: "",
+        logs: [`Phòng ${roomCode} được tạo bởi ${playerName}.`],
+        hintHistory: [],
+        chatMessages: []
+      };
+
+      try {
+        await setDoc(getRoomRef(roomCode), newRoom);
+        saveRoomCode(roomCode);
+        triggerVibrate(35);
+        subscribeToRoom(roomCode);
+        showToast(`Đã tạo phòng ${roomCode}!`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast(translateFirestoreError(err), "error");
+      }
+    }
+
+    async function joinRoom() {
+      if (!currentUser) return;
+      const code = document.getElementById("input-room-code").value.trim().toUpperCase();
+      if (code.length !== 6) {
+        showToast("Vui lòng nhập đủ mã phòng 6 ký tự!", "warning");
+        return;
+      }
+      const nameInput = document.getElementById("input-player-name").value.trim();
+      const playerName = nameInput || loadSavedPlayerName() || `Thám tử ${Math.floor(10 + Math.random() * 89)}`;
+      savePlayerName(playerName);
+      document.getElementById("input-player-name").value = playerName;
+
+      try {
+        const ref = getRoomRef(code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          showToast(`Không tìm thấy phòng ${code}!`, "error");
+          return;
+        }
+        const data = snap.data();
+        const alreadyIn = data.players.some(p => p.uid === currentUser.uid);
+
+        if (!alreadyIn) {
+          if (data.phase !== "LOBBY") {
+            showToast("Phòng này đang trong ván chơi, không thể vào lúc này!", "warning");
+            return;
+          }
+          if (data.players.length >= 12) {
+            showToast("Phòng đã đủ tối đa 12 người!", "warning");
+            return;
+          }
+          const updatedPlayers = [
+            ...data.players,
+            {
+              uid: currentUser.uid,
+              name: playerName,
+              isBot: false,
+              role: null,
+              clues: [],
+              means: [],
+              investigationsLeft: 1
+            }
+          ];
+          const updatedLogs = [...(data.logs || []), `${playerName} đã tham gia phòng.`];
+          await updateDoc(ref, { players: updatedPlayers, logs: updatedLogs });
+        }
+        saveRoomCode(code);
+        triggerVibrate(35);
+        subscribeToRoom(code);
+        showToast(`Đã vào phòng ${code}!`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast(translateFirestoreError(err), "error");
+      }
+    }
+
+    function subscribeToRoom(roomCode) {
+      if (local.unsubscribeRoom) local.unsubscribeRoom();
+      local.roomCode = roomCode;
+      local.lastRenderedPhase = null;
+      local.lastLogCount = 0;
+      local.lastReadChatCount = 0;
+      local.chatOpen = false;
+
+      const ref = getRoomRef(roomCode);
+      local.unsubscribeRoom = onSnapshot(
+        ref,
+        (snap) => {
+          if (!snap.exists()) {
+            showToast("Phòng đã bị đóng!", "warning");
+            leaveRoomLocal();
+            return;
+          }
+          local.roomData = snap.data();
+          handleRoomSync();
+        },
+        (err) => {
+          console.error("Snapshot error:", err);
+          showToast(translateFirestoreError(err), "error");
+        }
+      );
+
+      startLocalTimerLoop();
+    }
+
+    async function leaveRoom() {
+      if (!currentUser || !local.roomCode || !local.roomData) {
+        leaveRoomLocal();
+        return;
+      }
+      try {
+        const ref = getRoomRef(local.roomCode);
+        const remaining = local.roomData.players.filter(p => p.uid !== currentUser.uid);
+        if (local.roomData.phase === "LOBBY" && remaining.length > 0) {
+          const nextHost = local.roomData.hostUid === currentUser.uid
+            ? (remaining.find(p => !p.isBot)?.uid || remaining[0].uid)
+            : local.roomData.hostUid;
+          await updateDoc(ref, { players: remaining, hostUid: nextHost });
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      leaveRoomLocal();
+    }
+
+    function leaveRoomLocal() {
+      if (local.unsubscribeRoom) {
+        local.unsubscribeRoom();
+        local.unsubscribeRoom = null;
+      }
+      if (local.timerTickInterval) {
+        clearInterval(local.timerTickInterval);
+        local.timerTickInterval = null;
+      }
+      clearSavedRoomCode();
+      local.roomCode = null;
+      local.roomData = null;
+      local.investigating = false;
+      local.chatOpen = false;
+      closeLogDrawer();
+      closeChatDrawer();
+      closeModal();
+      document.getElementById("lobby-room").classList.add("hidden");
+      document.getElementById("lobby-entry").classList.remove("hidden");
+      switchScene("scene-lobby");
+    }
+
+    /*************************************************************************
+     * 7. ĐỒNG BỘ GIAO DIỆN THEO TRẠNG THÁI PHÒNG
+     *************************************************************************/
+    function handleRoomSync() {
+      const room = local.roomData;
+      if (!room) return;
+
+      if (room.logs && room.logs.length > local.lastLogCount && local.lastLogCount > 0) {
+        const latest = room.logs[room.logs.length - 1];
+        if (latest.includes("thất bại") || latest.includes("Hết giờ")) {
+          triggerVibrate([60, 40, 60]);
+          showToast(latest, "warning");
+        }
+      }
+      local.lastLogCount = room.logs ? room.logs.length : 0;
+
+      renderLogsDrawer(room.logs || [], room.hintHistory || []);
+      renderChatMessages(room.chatMessages || []);
+
+      if (room.phase === "LOBBY") {
+        document.getElementById("lobby-entry").classList.add("hidden");
+        document.getElementById("lobby-room").classList.remove("hidden");
+        switchScene("scene-lobby");
+        renderLobbyRoom();
+        closeModal();
+      } else if (room.phase === "MURDERER_PICK") {
+        switchScene("scene-murderer");
+        renderMurdererScene();
+        const murderer = room.players.find(p => p.role === "murderer");
+        if (isHost() && murderer && murderer.isBot && !local.botActionPending) {
+          local.botActionPending = true;
+          setTimeout(() => {
+            local.botActionPending = false;
+            if (local.roomData && local.roomData.phase === "MURDERER_PICK") {
+              botMurdererPickOnline();
+            }
+          }, 1500);
+        }
+      } else {
+        switchScene("scene-game");
+        renderGameScene();
+
+        const forensic = room.players.find(p => p.role === "forensic");
+        if (isHost() && forensic && forensic.isBot && (room.phase === "FORENSIC_SETUP" || room.phase === "WAITING_FORENSIC_ROUND") && !local.botActionPending) {
+          local.botActionPending = true;
+          setTimeout(() => {
+            local.botActionPending = false;
+            if (local.roomData && (local.roomData.phase === "FORENSIC_SETUP" || local.roomData.phase === "WAITING_FORENSIC_ROUND")) {
+              botForensicSelectOnline();
+            }
+          }, 1500);
+        }
+
+        if (room.phase === "WITNESS_GUESS" && local.lastRenderedPhase !== "WITNESS_GUESS") {
+          triggerVibrate([80, 40, 80]);
+          openWitnessGuessModal();
+        } else if (room.phase === "GAME_OVER" && local.lastRenderedPhase !== "GAME_OVER") {
+          triggerVibrate([100, 50, 100]);
+          openGameOverModal();
+        }
+      }
+
+      local.lastRenderedPhase = room.phase;
+    }
+
+    /*************************************************************************
+     * 8. PHÒNG CHỜ (LOBBY)
+     *************************************************************************/
+    function renderLobbyRoom() {
+      const room = local.roomData;
+      const host = isHost();
+
+      document.getElementById("lobby-room-code").textContent = room.code;
+      document.getElementById("lobby-player-count").textContent = `${room.players.length} / 12 người`;
+      document.getElementById("host-bot-controls").classList.toggle("hidden", !host);
+      document.getElementById("btn-lobby-add-bot").disabled = room.players.length >= 12;
+
+      const s = room.settings;
+      const map = {
+        "cfg-accomplice": s.accomplice,
+        "cfg-witness": s.witness,
+        "cfg-labtech": s.labtech,
+        "cfg-consultant": s.consultant,
+        "cfg-insideman": s.insideman,
+        "cfg-expansion-deck": s.useExpansionDeck
+      };
+      Object.entries(map).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        el.checked = Boolean(val);
+        el.disabled = !host;
+      });
+
+      const listEl = document.getElementById("lobby-players-list");
+      listEl.innerHTML = room.players.map((p, idx) => {
+        const isMe = currentUser && p.uid === currentUser.uid;
+        const isRoomHost = p.uid === room.hostUid;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-zinc-900/90 border ${isMe ? 'border-amber-400/60' : 'border-white/10'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-xl bg-black/50 text-xs font-bold text-amber-400 flex items-center justify-center shrink-0">
+                ${idx + 1}
+              </span>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-white truncate">
+                  ${p.isBot ? '🤖 ' : '👤 '}${p.name} ${isMe ? '<span class="text-amber-300 text-xs">(Bạn)</span>' : ''}
+                </p>
+                <p class="text-[10px] text-gray-400">${isRoomHost ? '👑 Chủ phòng' : (p.isBot ? 'Bot tự động' : 'Người chơi')}</p>
+              </div>
+            </div>
+            ${host && p.isBot ? `
+              <button data-remove-bot="${p.uid}" class="btn-remove-bot w-7 h-7 rounded-lg bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-xs font-bold border border-rose-500/30 cursor-pointer shrink-0">
+                ✕
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".btn-remove-bot").forEach(btn => {
+        btn.onclick = async () => {
+          const uid = btn.dataset.removeBot;
+          const updated = local.roomData.players.filter(p => p.uid !== uid);
+          await updateDoc(getRoomRef(local.roomCode), { players: updated });
+        };
+      });
+
+      const startBtn = document.getElementById("btn-host-start-game");
+      const guestBadge = document.getElementById("guest-waiting-badge");
+      if (host) {
+        startBtn.classList.remove("hidden");
+        guestBadge.classList.add("hidden");
+        startBtn.disabled = room.players.length < 4 || room.players.length > 12;
+      } else {
+        startBtn.classList.add("hidden");
+        guestBadge.classList.remove("hidden");
+      }
+    }
+
+    async function addBotToLobby() {
+      if (!isHost() || !local.roomData || local.roomData.players.length >= 12) return;
+      const customName = document.getElementById("input-bot-name").value.trim();
+      const botNum = local.roomData.players.filter(p => p.isBot).length + 1;
+      const botPlayer = {
+        uid: "bot_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        name: customName || `Bot ${botNum}`,
+        isBot: true,
+        role: null,
+        clues: [],
+        means: [],
+        investigationsLeft: 1
+      };
+      document.getElementById("input-bot-name").value = "";
+      triggerVibrate(20);
+      await updateDoc(getRoomRef(local.roomCode), {
+        players: [...local.roomData.players, botPlayer]
+      });
+    }
+
+    async function updateLobbySettings() {
+      if (!isHost() || !local.roomCode) return;
+      const settings = {
+        accomplice: document.getElementById("cfg-accomplice").checked,
+        witness: document.getElementById("cfg-witness").checked,
+        labtech: document.getElementById("cfg-labtech").checked,
+        consultant: document.getElementById("cfg-consultant").checked,
+        insideman: document.getElementById("cfg-insideman").checked,
+        useExpansionDeck: document.getElementById("cfg-expansion-deck").checked
+      };
+      await updateDoc(getRoomRef(local.roomCode), { settings });
+    }
+
+    async function startGameFromLobby() {
+      if (!isHost() || !local.roomData) return;
+      const room = local.roomData;
+      const count = room.players.length;
+      if (count < 4 || count > 12) return;
+
+      const s = room.settings;
+      const rolePool = ["forensic", "murderer"];
+      ["accomplice", "witness", "labtech", "consultant", "insideman"].forEach(r => {
+        if (s[r] && rolePool.length < count) rolePool.push(r);
+      });
+      while (rolePool.length < count) rolePool.push("investigator");
+
+      const shuffledRoles = shuffle(rolePool);
+      const cluesDeck = shuffle(s.useExpansionDeck ? [...BASE_CLUES, ...EXPANSION_CLUES] : [...BASE_CLUES]);
+      const meansDeck = shuffle(s.useExpansionDeck ? [...BASE_MEANS, ...EXPANSION_MEANS] : [...BASE_MEANS]);
+      const locationDeck = s.useExpansionDeck ? [...BASE_LOCATIONS, ...EXPANSION_LOCATIONS] : [...BASE_LOCATIONS];
+      const yellowDeck = shuffle(s.useExpansionDeck ? [...BASE_YELLOW_SCENES, ...EXPANSION_YELLOW_SCENES] : [...BASE_YELLOW_SCENES]);
+
+      let dealIdx = 0;
+      const updatedPlayers = room.players.map((p, idx) => {
+        const role = shuffledRoles[idx];
+        const isForensic = role === "forensic";
+        let clues = [];
+        let means = [];
+        if (!isForensic) {
+          clues = cluesDeck.slice(dealIdx * 4, dealIdx * 4 + 4);
+          means = meansDeck.slice(dealIdx * 4, dealIdx * 4 + 4);
+          dealIdx++;
+        }
+        return {
+          ...p,
+          role,
+          clues,
+          means,
+          investigationsLeft: role === "consultant" ? 2 : (isForensic ? 0 : 1)
+        };
+      });
+
+      const murderer = updatedPlayers.find(p => p.role === "murderer");
+      const randomLoc = locationDeck[Math.floor(Math.random() * locationDeck.length)];
+      const activeYellows = yellowDeck.slice(0, 4).map(t => ({ ...t, type: "yellow", selectedIndex: null, justReplaced: false }));
+
+      triggerVibrate(45);
+      await updateDoc(getRoomRef(room.code), {
+        phase: "MURDERER_PICK",
+        players: updatedPlayers,
+        solution: {
+          murdererUid: murderer.uid,
+          clue: null,
+          means: null,
+          labTechRevealType: Math.random() < 0.5 ? "clue" : "means"
+        },
+        tiles: [
+          { ...CAUSE_OF_DEATH_TILE, selectedIndex: null, justReplaced: false },
+          { ...randomLoc, selectedIndex: null, justReplaced: false },
+          ...activeYellows
+        ],
+        unusedYellowTiles: yellowDeck.slice(4),
+        round: 1,
+        forensicDeadline: null,
+        timerEndAt: null,
+        winnerTeam: null,
+        endReason: "",
+        logs: ["Ván chơi mới bắt đầu! Đang chờ Hung thủ bí mật chọn 1 Hung khí & 1 Vật chứng."],
+        hintHistory: [],
+        chatMessages: []
+      });
+    }
+
+    /*************************************************************************
+     * 9. MÀN HÌNH 3: TRANG HUNG THỦ CHỌN ÁN
+     *************************************************************************/
+    function renderMurdererScene() {
+      const room = local.roomData;
+      const me = getMyPlayer();
+      if (!room || !me) return;
+
+      document.getElementById("m-scene-room-code").textContent = `PHÒNG: ${room.code}`;
+      const centerEl = document.getElementById("m-scene-center");
+      const footerEl = document.getElementById("m-scene-footer");
+      const meta = ROLE_META[me.role] || ROLE_META.investigator;
+      const murderer = room.players.find(p => p.role === "murderer");
+
+      if (me.role === "murderer") {
+        centerEl.innerHTML = `
+          <div class="mb-5 w-24 h-24 rounded-3xl bg-gradient-to-br from-rose-950 via-rose-900/80 to-black border-2 border-rose-500/55 flex items-center justify-center shadow-2xl text-5xl">
+            🔪
+          </div>
+          <span class="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-bold uppercase mb-2">
+            Vai trò bí mật của bạn (${me.name})
+          </span>
+          <h2 class="font-serif-title text-4xl sm:text-5xl font-black text-rose-500 mb-3">HUNG THỦ</h2>
+          <p class="text-gray-300 text-sm sm:text-base max-w-md leading-relaxed">
+            Chỉ duy nhất máy của bạn thấy trang này! Hãy bấm nút bên dưới để mở bảng chọn <strong class="text-rose-300">1 Hung khí</strong> và <strong class="text-sky-300">1 Vật chứng</strong> gây án.
+          </p>
+        `;
+        footerEl.innerHTML = `
+          <button
+            id="btn-open-murderer-modal"
+            class="btn-start-glow w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-rose-700 via-rose-600 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white font-extrabold text-sm sm:text-base uppercase tracking-wider border border-amber-400/55 shadow-2xl transition active:scale-95 cursor-pointer"
+          >
+            🔪 BẤM VÀO ĐỂ CHỌN HUNG KHÍ & VẬT CHỨNG
+          </button>
+        `;
+        document.getElementById("btn-open-murderer-modal").onclick = () => {
+          audioCtx.play("click");
+          triggerVibrate(25);
+          openMurdererPickModal(me);
+        };
+      } else {
+        const extraHint = getRoleSecretDescription(me, room);
+        centerEl.innerHTML = `
+          <div class="mb-5 w-20 h-20 rounded-3xl bg-zinc-900 border border-amber-500/40 flex items-center justify-center shadow-xl text-4xl">
+            ${meta.icon}
+          </div>
+          <span class="px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-bold uppercase mb-2">
+            Vai trò bí mật của bạn (${me.name})
+          </span>
+          <h2 class="font-serif-title text-3xl sm:text-4xl font-black text-white mb-4">${meta.label.toUpperCase()}</h2>
+          <div class="w-full max-w-md bg-zinc-900/90 border border-white/10 rounded-2xl p-4 text-sm text-gray-200 leading-relaxed mb-4">
+            ${extraHint}
+          </div>
+        `;
+        footerEl.innerHTML = `
+          <div class="w-full py-3.5 px-5 rounded-2xl bg-black/60 border border-amber-500/35 text-center text-amber-300 text-sm font-bold flex items-center justify-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+            <span>Đang chờ Hung thủ bí mật chọn án...</span>
+          </div>
+          ${isHost() && murderer && murderer.isBot ? `
+            <button id="btn-force-bot-murder" class="mt-3 w-full py-3 rounded-xl bg-rose-800 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+              🤖 Cho Bot Hung thủ chọn án ngay
+            </button>
+          ` : ''}
+        `;
+        const forceBtn = document.getElementById("btn-force-bot-murder");
+        if (forceBtn) forceBtn.onclick = botMurdererPickOnline;
+      }
+    }
+
+    function openMurdererPickModal(me) {
+      let pickedMeans = null;
+      let pickedClue = null;
+
+      function renderModal() {
+        openModal(`
+          <div>
+            <div class="text-center mb-4">
+              <span class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-bold uppercase mb-2">
+                Vai trò bí mật của ${me.name}
+              </span>
+              <h3 class="font-serif-title text-3xl font-black text-rose-500">🔪 HUNG THỦ</h3>
+              <p class="text-xs text-gray-300 mt-1">Hãy chọn <strong>1 Hung khí</strong> và <strong>1 Vật chứng</strong> bên dưới rồi bấm Xác nhận để gây án!</p>
+            </div>
+
+            <div class="space-y-4 mb-5">
+              <div>
+                <p class="text-xs font-bold text-rose-400 uppercase mb-2">🩸 CHỌN 1 HUNG KHÍ CỦA BẠN:</p>
+                <div class="grid grid-cols-2 gap-2">
+                  ${me.means.map(m => {
+                    const sel = pickedMeans && pickedMeans.name === m.name;
+                    return `
+                      <button data-m-means="${m.name}" class="m-means-btn flex items-center gap-2 px-3 py-3 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                        sel ? 'bg-rose-600 text-white border-rose-200 shadow-lg' : 'bg-rose-950/50 text-rose-100 border-rose-500/40 hover:bg-rose-900/60'
+                      }">
+                        <span class="text-xl shrink-0">${m.icon}</span>
+                        <span class="truncate">${sel ? '✓ ' : ''}${m.name}</span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+
+              <div>
+                <p class="text-xs font-bold text-sky-400 uppercase mb-2">🔹 CHỌN 1 VẬT CHỨNG CỦA BẠN:</p>
+                <div class="grid grid-cols-2 gap-2">
+                  ${me.clues.map(c => {
+                    const sel = pickedClue && pickedClue.name === c.name;
+                    return `
+                      <button data-m-clue="${c.name}" class="m-clue-btn flex items-center gap-2 px-3 py-3 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                        sel ? 'bg-sky-600 text-white border-sky-200 shadow-lg' : 'bg-sky-950/50 text-sky-100 border-sky-500/40 hover:bg-sky-900/60'
+                      }">
+                        <span class="text-xl shrink-0">${c.icon}</span>
+                        <span class="truncate">${sel ? '✓ ' : ''}${c.name}</span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+
+            <button
+              id="btn-confirm-murder-online"
+              ${(!pickedMeans || !pickedClue) ? 'disabled' : ''}
+              class="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white font-extrabold text-sm uppercase tracking-wide border border-amber-400/50 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              XÁC NHẬN CHỌN ÁN & ẨN ĐI
+            </button>
+          </div>
+        `);
+
+        document.querySelectorAll(".m-means-btn").forEach(btn => {
+          btn.onclick = () => {
+            audioCtx.play("click");
+            triggerVibrate(15);
+            pickedMeans = me.means.find(x => x.name === btn.dataset.mMeans);
+            renderModal();
+          };
+        });
+        document.querySelectorAll(".m-clue-btn").forEach(btn => {
+          btn.onclick = () => {
+            audioCtx.play("click");
+            triggerVibrate(15);
+            pickedClue = me.clues.find(x => x.name === btn.dataset.mClue);
+            renderModal();
+          };
+        });
+        document.getElementById("btn-confirm-murder-online").onclick = async () => {
+          if (!pickedMeans || !pickedClue) return;
+          closeModal();
+          triggerVibrate([40, 30, 40]);
+          await submitMurdererChoice(pickedMeans, pickedClue);
+        };
+      }
+      renderModal();
+    }
+
+    async function botMurdererPickOnline() {
+      const room = local.roomData;
+      if (!room || room.phase !== "MURDERER_PICK") return;
+      const murderer = room.players.find(p => p.role === "murderer");
+      if (!murderer) return;
+      const m = murderer.means[Math.floor(Math.random() * 4)];
+      const c = murderer.clues[Math.floor(Math.random() * 4)];
+      await submitMurdererChoice(m, c);
+    }
+
+    async function submitMurdererChoice(meansObj, clueObj) {
+      const room = local.roomData;
+      if (!room) return;
+      const forensic = room.players.find(p => p.role === "forensic");
+      audioCtx.play("reveal");
+      await updateDoc(getRoomRef(room.code), {
+        phase: "FORENSIC_SETUP",
+        forensicDeadline: Date.now() + 60000,
+        solution: {
+          ...room.solution,
+          means: meansObj,
+          clue: clueObj
+        },
+        logs: [...(room.logs || []), `Hung thủ đã gây án xong! ${forensic ? forensic.name : 'Pháp y'} lộ diện và có 1 phút chọn 6 gợi ý.`]
+      });
+    }
+
+    function getRoleSecretDescription(me, room) {
+      const murderer = room.players.find(p => p.role === "murderer");
+      const hasSolution = Boolean(room.solution && room.solution.means && room.solution.clue);
+      if (me.role === "forensic") {
+        return "Bạn là <strong>PHÁP Y</strong>. Ngay sau khi Hung thủ chọn xong, bạn sẽ lộ diện công khai, thấy đáp án vụ án và tích 6 ô gợi ý để dẫn dắt mọi người!";
+      }
+      if (me.role === "accomplice") {
+        return `Bạn là <strong>ĐỒNG PHẠM</strong> (Phe Hung thủ).<br/>🔪 Hung thủ: <strong class="text-rose-400">${murderer ? murderer.name : '?'}</strong>` +
+          (hasSolution
+            ? `<br/>🩸 Hung khí: <strong class="text-rose-300">${room.solution.means.icon} ${room.solution.means.name}</strong><br/>🔹 Vật chứng: <strong class="text-sky-300">${room.solution.clue.icon} ${room.solution.clue.name}</strong>`
+            : `<br/><span class="text-xs text-amber-300">2 lá bài đáp án của Hung thủ sẽ hiện ngay trên bảng bí mật khi vào bàn!</span>`);
+      }
+      if (me.role === "witness") {
+        const suspects = room.players.filter(p => p.role === "murderer" || p.role === "accomplice" || p.role === "insideman");
+        return `Bạn là <strong>NHÂN CHỨNG</strong> (Phe Điều tra).<br/>Nhóm người khả nghi bạn thấy: <strong class="text-sky-300">${suspects.map(x => x.name).join(", ")}</strong>.<br/><span class="text-xs text-gray-400">Đừng để lộ thân phận kẻo Hung thủ lật kèo cuối game!</span>`;
+      }
+      if (me.role === "labtech") {
+        if (!hasSolution) return "Bạn là <strong>KỸ THUẬT VIÊN PHÁP Y</strong>. Kết quả xét nghiệm (1 lá đáp án đúng) sẽ hiện ngay khi vào bàn!";
+        const isClue = room.solution.labTechRevealType === "clue";
+        return isClue
+          ? `Kết quả xét nghiệm: 1 Vật chứng ĐÚNG là <strong class="text-sky-300">${room.solution.clue.icon} ${room.solution.clue.name}</strong>.`
+          : `Kết quả xét nghiệm: 1 Hung khí ĐÚNG là <strong class="text-rose-300">${room.solution.means.icon} ${room.solution.means.name}</strong>.`;
+      }
+      if (me.role === "consultant") {
+        return "Bạn là <strong>CỐ VẤN ĐIỀU TRA</strong> (Phe Điều tra). Bạn sở hữu tới <strong>2 lượt bấm nút Điều tra</strong>!";
+      }
+      if (me.role === "insideman") {
+        return "Bạn là <strong>ĐẶC VỤ CHÌM</strong> (Phe Điều tra). Tên bạn xuất hiện lẫn trong danh sách khả nghi của Nhân chứng.";
+      }
+      return "Bạn là <strong>ĐIỀU TRA VIÊN</strong> (Phe Điều tra). Hãy giải mã 6 ô gợi ý của Pháp y để bắt gọn Hung thủ!";
+    }
+
+    /*************************************************************************
+     * 10. MÀN HÌNH 4: BÀN TRÒN CHƠI GAME (FIX QUYỀN ĐỒNG PHẠM XEM ĐÁP ÁN)
+     *************************************************************************/
+    function renderGameScene() {
+      const room = local.roomData;
+      const me = getMyPlayer();
+      if (!room || !me) return;
+
+      document.getElementById("hud-room-code").textContent = room.code;
+      document.getElementById("hud-round").textContent =
+        room.phase === "GAME_OVER" ? "Kết thúc" : `Vòng ${room.round}/${room.maxRounds}`;
+
+      const skipBtn = document.getElementById("btn-host-skip-timer");
+      skipBtn.classList.toggle("hidden", !(isHost() && room.phase === "ROUND_ACTIVE"));
+
+      // SECRET SOLUTION PANEL: VISIBLE TO BOTH FORENSIC SCIENTIST & ACCOMPLICE
+      const sPanel = document.getElementById("secret-solution-panel");
+      const canSeeFullSolution = (me.role === "forensic" || me.role === "accomplice") && room.solution && room.solution.means && room.solution.clue;
+
+      if (canSeeFullSolution) {
+        sPanel.classList.remove("hidden");
+        const murderer = room.players.find(p => p.uid === room.solution.murdererUid);
+        const accomplice = room.players.find(p => p.role === "accomplice");
+
+        document.getElementById("secret-panel-icon").textContent = me.role === "forensic" ? "⚖️" : "🤝";
+        document.getElementById("secret-panel-title").textContent =
+          me.role === "forensic"
+            ? "Hồ Sơ Đáp Án — Chỉ Pháp Y Thấy"
+            : "Hồ Sơ Đáp Án — Chỉ Đồng Phạm Thấy (Hỗ trợ Hung thủ)";
+
+        document.getElementById("secret-panel-murderer").innerHTML =
+          `🔪 Hung thủ: <span class="text-rose-400">${murderer ? murderer.name : ''}</span>` +
+          (me.role === "forensic" && accomplice ? ` &nbsp;•&nbsp; 🤝 Đồng phạm: <span class="text-rose-300">${accomplice.name}</span>` : '');
+
+        document.getElementById("secret-panel-cards").innerHTML = `
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/75 border border-rose-500/45 text-xs font-bold text-rose-100">
+            <span class="text-lg">${room.solution.means.icon}</span>
+            <span>${room.solution.means.name}</span>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-950/75 border border-sky-500/45 text-xs font-bold text-sky-100">
+            <span class="text-lg">${room.solution.clue.icon}</span>
+            <span>${room.solution.clue.name}</span>
+          </div>
+        `;
+
+        document.getElementById("secret-panel-body").classList.toggle("hidden", local.secretPanelHidden);
+        document.getElementById("btn-toggle-secret-panel").textContent = local.secretPanelHidden ? "👁️ Hiện đáp án" : "🙈 Ẩn chống nhìn trộm";
+      } else {
+        sPanel.classList.add("hidden");
+      }
+
+      renderForensicBoardOnline();
+      renderPlayersGridOnline();
+      updateTimerDisplay();
+    }
+
+    function renderForensicBoardOnline() {
+      const room = local.roomData;
+      const me = getMyPlayer();
+      const grid = document.getElementById("forensic-tiles-grid");
+      const progressBadge = document.getElementById("hint-progress-badge");
+      const startRoundBtn = document.getElementById("btn-forensic-start-round");
+      const subtitle = document.getElementById("forensic-board-subtitle");
+
+      const selectedCount = room.tiles.filter(t => t.selectedIndex !== null).length;
+      const allSelected = selectedCount === 6;
+      progressBadge.textContent = `Đã chọn: ${selectedCount}/6`;
+
+      const amForensic = me && me.role === "forensic";
+      const canClickTiles = amForensic && (room.phase === "FORENSIC_SETUP" || room.phase === "ROUND_ACTIVE" || room.phase === "WAITING_FORENSIC_ROUND");
+
+      if (room.phase === "FORENSIC_SETUP") {
+        startRoundBtn.classList.add("hidden");
+        subtitle.textContent = amForensic
+          ? "Bạn là Pháp y! Có 1 phút để tích đủ 6/6 ô gợi ý (hết giờ máy sẽ tự chọn và bắt đầu Vòng 1)."
+          : "Đang chờ Pháp y tích đủ 6 ô gợi ý (tối đa 1 phút)...";
+      } else if (room.phase === "WAITING_FORENSIC_ROUND") {
+        if (amForensic) {
+          startRoundBtn.classList.remove("hidden");
+          startRoundBtn.textContent = `▶ Xác nhận & Bắt đầu Vòng ${room.round}`;
+          startRoundBtn.disabled = !allSelected;
+          subtitle.textContent = allSelected
+            ? `Đã chọn xong ô vàng mới! Bấm Xác nhận để chạy Vòng ${room.round} ngay (hoặc tự chạy khi hết 1 phút).`
+            : `Bạn có 1 phút để tích gợi ý cho ô MÀU VÀNG MỚI (hết giờ máy tự chọn & bắt đầu Vòng ${room.round}).`;
+        } else {
+          startRoundBtn.classList.add("hidden");
+          subtitle.textContent = `Đang chờ Pháp y chọn ô màu vàng mới cho Vòng ${room.round} (tối đa 1 phút)...`;
+        }
+      } else if (room.phase === "ROUND_ACTIVE") {
+        startRoundBtn.classList.add("hidden");
+        subtitle.textContent = `Đang trong Vòng ${room.round}/3 — Mọi người thảo luận và dùng nút Điều tra!`;
+      } else {
+        startRoundBtn.classList.add("hidden");
+        subtitle.textContent = "Ván đấu đã kết thúc.";
+      }
+
+      grid.innerHTML = room.tiles.map((tile, tileIdx) => {
+        let cardTheme = "";
+        let headerTheme = "";
+        let activeOptTheme = "";
+        if (tile.type === "cause") {
+          cardTheme = "bg-purple-950/45 border-purple-500/45";
+          headerTheme = "text-purple-300 border-purple-500/30";
+          activeOptTheme = "bg-purple-600 text-white border-purple-300 shadow-md font-bold";
+        } else if (tile.type === "location") {
+          cardTheme = "bg-teal-950/45 border-teal-500/45";
+          headerTheme = "text-teal-300 border-teal-500/30";
+          activeOptTheme = "bg-teal-600 text-white border-teal-300 shadow-md font-bold";
+        } else {
+          cardTheme = "bg-amber-950/45 border-amber-500/50";
+          headerTheme = "text-amber-300 border-amber-500/30";
+          activeOptTheme = "bg-amber-500 text-zinc-950 font-extrabold border-amber-200 shadow-md";
+        }
+
+        return `
+          <div class="rounded-2xl border p-2.5 flex flex-col ${cardTheme} ${tile.justReplaced ? 'tile-replaced-glow' : ''}">
+            <div class="text-[11px] font-bold uppercase tracking-wide pb-1.5 mb-1.5 border-b flex items-center justify-between gap-1 ${headerTheme}" title="${tile.title}">
+              <span class="truncate">${tile.title}</span>
+              ${tile.justReplaced ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-yellow-400 text-black font-black shrink-0">MỚI</span>' : ''}
+            </div>
+            <div class="flex flex-col gap-1 flex-1">
+              ${tile.options.map((opt, optIdx) => {
+                const isSelected = tile.selectedIndex === optIdx;
+                return `
+                  <button
+                    data-tile-idx="${tileIdx}"
+                    data-opt-idx="${optIdx}"
+                    ${!canClickTiles ? 'disabled' : ''}
+                    class="tile-opt-btn w-full text-left px-2 py-1.5 rounded-lg text-xs border transition truncate ${
+                      isSelected ? activeOptTheme : 'bg-black/40 border-white/5 text-gray-200 hover:bg-white/10'
+                    } ${canClickTiles ? 'cursor-pointer' : 'cursor-default'}"
+                  >
+                    ${isSelected ? '✓ ' : ''}${opt}
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      if (canClickTiles) {
+        grid.querySelectorAll(".tile-opt-btn").forEach(btn => {
+          btn.onclick = async () => {
+            audioCtx.play("click");
+            triggerVibrate(15);
+            const tileIdx = Number(btn.dataset.tileIdx);
+            const optIdx = Number(btn.dataset.optIdx);
+            const targetTile = room.tiles[tileIdx];
+            const pickedOption = targetTile.options[optIdx];
+
+            const updatedTiles = room.tiles.map((t, i) =>
+              i === tileIdx ? { ...t, selectedIndex: optIdx, justReplaced: false } : t
+            );
+
+            // Cập nhật lịch sử gợi ý đã chốt (lưu cả ô cũ nếu sau này bị đổi)
+            const prevHistory = Array.isArray(room.hintHistory) ? [...room.hintHistory] : [];
+            const existingIdx = prevHistory.findIndex(h => h.tileId === targetTile.id && !h.replaced);
+            const hintEntry = {
+              tileId: targetTile.id,
+              title: targetTile.title,
+              type: targetTile.type,
+              option: pickedOption,
+              round: room.round,
+              replaced: false
+            };
+            if (existingIdx >= 0) {
+              prevHistory[existingIdx] = hintEntry;
+            } else {
+              prevHistory.push(hintEntry);
+            }
+
+            const newLogs = [
+              ...(room.logs || []),
+              `📌 Pháp y chọn [${targetTile.title}]: ${pickedOption}`
+            ];
+
+            const updates = {
+              tiles: updatedTiles,
+              hintHistory: prevHistory,
+              logs: newLogs
+            };
+
+            if (room.phase === "FORENSIC_SETUP" && updatedTiles.every(t => t.selectedIndex !== null)) {
+              updates.phase = "ROUND_ACTIVE";
+              updates.forensicDeadline = null;
+              updates.timerEndAt = Date.now() + 180000;
+              updates.logs = [...newLogs, "Pháp y đã tích đủ 6 gợi ý! Đồng hồ Vòng 1 (03:00) tự động bắt đầu!"];
+              audioCtx.play("reveal");
+              triggerVibrate([40, 30, 40]);
+            }
+            await updateDoc(getRoomRef(room.code), updates);
+          };
+        });
+      }
+    }
+
+    async function botForensicSelectOnline() {
+      const room = local.roomData;
+      if (!room) return;
+      const prevHistory = Array.isArray(room.hintHistory) ? [...room.hintHistory] : [];
+      const addedLogs = [];
+
+      const updatedTiles = room.tiles.map(t => {
+        if (t.selectedIndex === null) {
+          const randIdx = Math.floor(Math.random() * t.options.length);
+          const pickedOpt = t.options[randIdx];
+          addedLogs.push(`📌 Bot Pháp y chọn [${t.title}]: ${pickedOpt}`);
+          const idx = prevHistory.findIndex(h => h.tileId === t.id && !h.replaced);
+          const entry = { tileId: t.id, title: t.title, type: t.type, option: pickedOpt, round: room.round, replaced: false };
+          if (idx >= 0) prevHistory[idx] = entry;
+          else prevHistory.push(entry);
+          return { ...t, selectedIndex: randIdx, justReplaced: false };
+        }
+        return { ...t, justReplaced: false };
+      });
+
+      await updateDoc(getRoomRef(room.code), {
+        tiles: updatedTiles,
+        hintHistory: prevHistory,
+        phase: "ROUND_ACTIVE",
+        forensicDeadline: null,
+        timerEndAt: Date.now() + 180000,
+        logs: [...(room.logs || []), ...addedLogs, `🤖 Bot Pháp y đã chọn gợi ý và bắt đầu Vòng ${room.round}/3!`]
+      });
+    }
+
+    async function handleForensicTimeoutOnline() {
+      const room = local.roomData;
+      if (!room || (room.phase !== "FORENSIC_SETUP" && room.phase !== "WAITING_FORENSIC_ROUND")) return;
+
+      const prevHistory = Array.isArray(room.hintHistory) ? [...room.hintHistory] : [];
+      const addedLogs = [];
+
+      // Giữ nguyên các ô Pháp y đã kịp chọn, tự động điền ngẫu nhiên các ô còn thiếu
+      const updatedTiles = room.tiles.map(t => {
+        if (t.selectedIndex === null) {
+          const randIdx = Math.floor(Math.random() * t.options.length);
+          const pickedOpt = t.options[randIdx];
+          addedLogs.push(`📌 Hệ thống tự chọn [${t.title}]: ${pickedOpt}`);
+          const idx = prevHistory.findIndex(h => h.tileId === t.id && !h.replaced);
+          const entry = { tileId: t.id, title: t.title, type: t.type, option: pickedOpt, round: room.round, replaced: false };
+          if (idx >= 0) prevHistory[idx] = entry;
+          else prevHistory.push(entry);
+          return { ...t, selectedIndex: randIdx, justReplaced: false };
+        }
+        return { ...t, justReplaced: false };
+      });
+
+      audioCtx.play("reveal");
+      triggerVibrate([50, 30, 50]);
+      await updateDoc(getRoomRef(room.code), {
+        tiles: updatedTiles,
+        hintHistory: prevHistory,
+        phase: "ROUND_ACTIVE",
+        forensicDeadline: null,
+        timerEndAt: Date.now() + 180000,
+        logs: [...(room.logs || []), ...addedLogs, `⏰ Hết 1 phút! Hệ thống đã tự động chọn gợi ý cho Pháp y và bắt đầu thời gian thảo luận Vòng ${room.round}/3.`]
+      });
+    }
+
+    async function forensicStartNextRoundOnline() {
+      const room = local.roomData;
+      if (!room || room.phase !== "WAITING_FORENSIC_ROUND") return;
+      if (!room.tiles.every(t => t.selectedIndex !== null)) {
+        showToast("Hãy chọn gợi ý cho ô màu vàng mới trước!", "warning");
+        return;
+      }
+      audioCtx.play("reveal");
+      triggerVibrate(35);
+      await updateDoc(getRoomRef(room.code), {
+        phase: "ROUND_ACTIVE",
+        forensicDeadline: null,
+        timerEndAt: Date.now() + 180000,
+        logs: [...(room.logs || []), `▶ Pháp y đã xác nhận và bắt đầu tính giờ Vòng ${room.round}/3 (03:00)!`]
+      });
+    }
+
+    function renderPlayersGridOnline() {
+      const room = local.roomData;
+      const me = getMyPlayer();
+      const container = document.getElementById("players-grid");
+      const canInvestigatePhase = room.phase === "ROUND_ACTIVE" || room.phase === "WAITING_FORENSIC_ROUND";
+
+      container.innerHTML = room.players.map(p => {
+        const isForensic = p.role === "forensic";
+        const isMe = me && p.uid === me.uid;
+        const isTargetable = local.investigating && !isMe && !isForensic;
+        const canPressInvestigate = isMe && !isForensic && canInvestigatePhase && p.investigationsLeft > 0 && !local.investigating;
+
+        return `
+          <div
+            data-seat-uid="${p.uid}"
+            class="player-seat rounded-3xl border p-3.5 flex flex-col gap-3 transition-all duration-200 ${
+              isTargetable
+                ? 'suspect-glow'
+                : isForensic
+                  ? 'bg-gradient-to-b from-purple-950/75 to-zinc-950/95 border-purple-400/65 shadow-xl'
+                  : isMe
+                    ? 'bg-zinc-900/95 border-amber-400/55 shadow-lg'
+                    : 'bg-zinc-900/90 border-white/15 shadow-lg'
+            }"
+          >
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 ${
+                  isForensic ? 'bg-purple-600/30 border border-purple-400/50' : 'bg-black/50 border border-white/10'
+                }">
+                  ${isForensic ? '⚖️' : (p.isBot ? '🤖' : '🕵️')}
+                </span>
+                <div class="min-w-0">
+                  <h4 class="font-bold text-sm sm:text-base text-white truncate">
+                    ${p.name} ${isMe ? '<span class="text-amber-400 text-xs">(Bạn)</span>' : ''}
+                  </h4>
+                  <span class="text-[11px] ${isForensic ? 'text-purple-300 font-bold' : 'text-gray-400'}">
+                    ${isForensic ? 'PHÁP Y (CÔNG KHAI)' : (p.isBot ? 'Bot' : `Còn ${p.investigationsLeft} lượt điều tra`)}
+                  </span>
+                </div>
+              </div>
+              ${isForensic ? `<span class="px-2.5 py-1 rounded-xl bg-purple-600 text-white text-[11px] font-extrabold uppercase shrink-0">PHÁP Y</span>` : ''}
+            </div>
+
+            ${isForensic ? `
+              <div class="flex-1 flex flex-col items-center justify-center text-center py-5 px-3 rounded-2xl bg-purple-950/35 border border-purple-500/25">
+                <div class="text-4xl mb-2">🔬</div>
+                <p class="text-sm font-bold text-purple-200 mb-1">Pháp Y Công Khai</p>
+                <p class="text-xs text-purple-300/80 leading-relaxed">
+                  Pháp y không có bài Hung khí & Vật chứng. Hãy theo dõi 6 ô gợi ý ở bảng trên!
+                </p>
+              </div>
+            ` : `
+              <div data-zoom-uid="${p.uid}" class="btn-zoom-cards flex-1 flex flex-col gap-2.5 cursor-pointer group">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400">🩸 4 Hung Khí</span>
+                    <span class="text-[10px] text-gray-500 group-hover:text-amber-300 transition">🔍 Phóng to</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    ${p.means.map(m => `
+                      <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-rose-950/55 border border-rose-500/40 text-rose-100 relative">
+                        <span class="text-lg leading-none shrink-0">${m.icon}</span>
+                        <span class="text-[11px] font-semibold leading-tight line-clamp-2">${m.name}</span>
+                        ${m.exp ? '<span class="absolute -top-1 -right-1 px-1 rounded bg-amber-500 text-black text-[8px] font-black">MR</span>' : ''}
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+
+                <div>
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400 block mb-1">🔹 4 Vật Chứng</span>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    ${p.clues.map(c => `
+                      <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-sky-950/55 border border-sky-500/40 text-sky-100 relative">
+                        <span class="text-lg leading-none shrink-0">${c.icon}</span>
+                        <span class="text-[11px] font-semibold leading-tight line-clamp-2">${c.name}</span>
+                        ${c.exp ? '<span class="absolute -top-1 -right-1 px-1 rounded bg-amber-500 text-black text-[8px] font-black">MR</span>' : ''}
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              </div>
+            `}
+
+            ${isMe && !isForensic ? `
+              <button
+                id="btn-my-investigate"
+                ${!canPressInvestigate ? 'disabled' : ''}
+                class="w-full py-3 px-3 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wide border transition active:scale-95 ${
+                  p.investigationsLeft <= 0
+                    ? 'bg-zinc-800/80 border-zinc-700 text-zinc-500 cursor-not-allowed'
+                    : canPressInvestigate
+                      ? 'bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white border-amber-400/50 shadow-md cursor-pointer'
+                      : 'bg-zinc-800/60 border-white/10 text-gray-500 cursor-not-allowed'
+                }"
+              >
+                ${p.investigationsLeft <= 0 ? 'Đã hết lượt điều tra' : `🔍 Điều tra (${p.investigationsLeft} lượt)`}
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join("");
+
+      const myInvBtn = document.getElementById("btn-my-investigate");
+      if (myInvBtn) {
+        myInvBtn.onclick = (e) => {
+          e.stopPropagation();
+          audioCtx.play("click");
+          triggerVibrate(30);
+          local.investigating = true;
+          document.getElementById("investigation-banner").classList.remove("hidden");
+          renderPlayersGridOnline();
+        };
+      }
+
+      container.querySelectorAll(".player-seat").forEach(seat => {
+        seat.onclick = (e) => {
+          if (!local.investigating) return;
+          const uid = seat.dataset.seatUid;
+          const target = room.players.find(p => p.uid === uid);
+          if (!target || target.uid === me.uid || target.role === "forensic") return;
+          e.stopPropagation();
+          audioCtx.play("click");
+          triggerVibrate(25);
+          openAccusationModal(target);
+        };
+      });
+
+      container.querySelectorAll(".btn-zoom-cards").forEach(area => {
+        area.onclick = (e) => {
+          if (local.investigating) return;
+          e.stopPropagation();
+          const target = room.players.find(p => p.uid === area.dataset.zoomUid);
+          if (target) openZoomCardsModal(target);
+        };
+      });
+    }
+
+    /*************************************************************************
+     * 11. ĐỒNG HỒ ĐỒNG BỘ THỜI GIAN THỰC
+     *************************************************************************/
+    function startLocalTimerLoop() {
+      if (local.timerTickInterval) clearInterval(local.timerTickInterval);
+      local.timerTickInterval = setInterval(updateTimerDisplay, 500);
+    }
+
+    function updateTimerDisplay() {
+      const room = local.roomData;
+      if (!room) return;
+      const me = getMyPlayer();
+      const timerEl = document.getElementById("hud-timer");
+      const statusEl = document.getElementById("hud-timer-status");
+      const cdBar = document.getElementById("forensic-countdown-bar");
+      const cdText = document.getElementById("forensic-countdown-text");
+      const cdSec = document.getElementById("forensic-countdown-sec");
+      const cdProgress = document.getElementById("forensic-countdown-progress");
+
+      if (room.phase === "ROUND_ACTIVE" && room.timerEndAt) {
+        cdBar.classList.add("hidden");
+        const remaining = Math.ceil((room.timerEndAt - Date.now()) / 1000);
+        timerEl.textContent = formatTime(remaining);
+        timerEl.className = `font-mono text-base sm:text-xl font-extrabold tracking-wider ${
+          remaining <= 30 ? 'text-rose-500 animate-pulse' : 'text-amber-300'
+        }`;
+        statusEl.textContent = "Đang thảo luận";
+
+        if (remaining <= 0 && isHost() && !local.botActionPending) {
+          local.botActionPending = true;
+          handleRoundTimeoutOnline().finally(() => { local.botActionPending = false; });
+        }
+      } else if ((room.phase === "FORENSIC_SETUP" || room.phase === "WAITING_FORENSIC_ROUND") && room.forensicDeadline) {
+        const remaining = Math.ceil((room.forensicDeadline - Date.now()) / 1000);
+        const clamped = Math.max(0, remaining);
+        const amForensic = me && me.role === "forensic";
+
+        timerEl.textContent = formatTime(clamped);
+        timerEl.className = `font-mono text-base sm:text-xl font-extrabold tracking-wider ${
+          clamped <= 15 ? 'text-rose-500 animate-pulse' : 'text-amber-300'
+        }`;
+        statusEl.textContent = "Pháp y chọn";
+
+        cdBar.classList.remove("hidden");
+        cdSec.textContent = formatTime(clamped);
+        cdProgress.style.width = `${Math.min(100, Math.max(0, (clamped / 60) * 100))}%`;
+        cdText.textContent = amForensic
+          ? `⏳ Còn ${clamped} giây để chọn gợi ý — Hết giờ máy sẽ tự động chọn!`
+          : `⏳ Đang chờ Pháp y chọn gợi ý... Còn ${clamped}s`;
+
+        // Chống xung đột: Pháp y tự kích hoạt ngay khi hết 0s; Host dự phòng sau 2s nếu Pháp y là Bot/mất mạng
+        const shouldTrigger = (amForensic && remaining <= 0) || (isHost() && remaining <= -2);
+        if (shouldTrigger && !local.botActionPending) {
+          local.botActionPending = true;
+          handleForensicTimeoutOnline().finally(() => { local.botActionPending = false; });
+        }
+      } else {
+        cdBar.classList.add("hidden");
+        timerEl.textContent = "00:00";
+        statusEl.textContent = "Kết thúc";
+      }
+    }
+
+    async function handleRoundTimeoutOnline() {
+      const room = local.roomData;
+      if (!room || room.phase !== "ROUND_ACTIVE") return;
+
+      if (room.round < room.maxRounds) {
+        const nextRound = room.round + 1;
+        const yellowSlotIdx = 2 + Math.floor(Math.random() * 4);
+        const unused = [...(room.unusedYellowTiles || [])];
+        const newYellow = unused.shift();
+        const updatedTiles = [...room.tiles];
+        const oldTile = updatedTiles[yellowSlotIdx];
+
+        // Đánh dấu ô vàng cũ trong lịch sử là đã thay thế để người chơi vẫn tra cứu lại được
+        const updatedHistory = (room.hintHistory || []).map(h =>
+          oldTile && h.tileId === oldTile.id && !h.replaced ? { ...h, replaced: true } : h
+        );
+
+        let replaceLog = `⏰ Hết giờ Vòng ${room.round}! Pháp y có 1 phút để chọn gợi ý cho Vòng ${nextRound}.`;
+        if (newYellow) {
+          updatedTiles[yellowSlotIdx] = {
+            ...newYellow,
+            type: "yellow",
+            selectedIndex: null,
+            justReplaced: true
+          };
+          replaceLog = `🔄 Đổi ô vàng mới: [${newYellow.title}]. Pháp y có 1 phút để chọn gợi ý cho Vòng ${nextRound}.`;
+        }
+
+        await updateDoc(getRoomRef(room.code), {
+          round: nextRound,
+          phase: "WAITING_FORENSIC_ROUND",
+          forensicDeadline: Date.now() + 60000,
+          timerEndAt: null,
+          tiles: updatedTiles,
+          hintHistory: updatedHistory,
+          unusedYellowTiles: unused,
+          logs: [...(room.logs || []), replaceLog]
+        });
+      } else {
+        await updateDoc(getRoomRef(room.code), {
+          phase: "GAME_OVER",
+          forensicDeadline: null,
+          timerEndAt: null,
+          winnerTeam: "evil",
+          endReason: "Hết thời gian 3 vòng nhưng Phe Điều tra vẫn chưa bắt được Hung thủ!",
+          logs: [...(room.logs || []), "🩸 Hết giờ cả 3 vòng! Hung thủ đã tẩu thoát thành công và giành chiến thắng!"]
+        });
+      }
+    }
+
+    function renderLogsDrawer(logs, hintHistory = []) {
+      const summaryEl = document.getElementById("log-hints-summary");
+      const countEl = document.getElementById("log-hints-count");
+
+      if (summaryEl && countEl) {
+        countEl.textContent = `${hintHistory.length} gợi ý`;
+        if (hintHistory.length === 0) {
+          summaryEl.innerHTML = `<span class="text-slate-400 text-[11px]">Chưa có gợi ý nào được Pháp y chọn.</span>`;
+        } else {
+          summaryEl.innerHTML = hintHistory.map(h => {
+            let chipStyle = "bg-amber-950 border-amber-500/50 text-amber-200";
+            if (h.type === "cause") chipStyle = "bg-purple-950 border-purple-500/50 text-purple-200";
+            else if (h.type === "location") chipStyle = "bg-teal-950 border-teal-500/50 text-teal-200";
+            const oldTag = h.replaced ? `<span class="ml-1 text-[9px] px-1 py-0.5 rounded bg-slate-700 text-slate-300">Cũ</span>` : "";
+            return `
+              <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-semibold ${chipStyle} ${h.replaced ? 'opacity-75' : ''}">
+                <span class="text-slate-300 font-normal">${h.title}:</span>
+                <span class="font-bold">${h.option}</span>${oldTag}
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      const el = document.getElementById("log-list");
+      el.innerHTML = [...logs].reverse().map(line => `
+        <div class="solid-log-card p-3 rounded-xl leading-relaxed shadow-sm">
+          ${line}
+        </div>
+      `).join("");
+    }
+
+    function openLogDrawer() {
+      closeChatDrawer();
+      document.getElementById("log-backdrop").classList.remove("hidden");
+      document.getElementById("log-drawer").classList.remove("hidden");
+    }
+
+    function closeLogDrawer() {
+      document.getElementById("log-backdrop").classList.add("hidden");
+      document.getElementById("log-drawer").classList.add("hidden");
+    }
+
+    /*************************************************************************
+     * 12B. KHUNG CHAT THẢO LUẬN THỜI GIAN THỰC
+     *************************************************************************/
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderChatMessages(messages = []) {
+      const listEl = document.getElementById("chat-messages-list");
+      const badgeEl = document.getElementById("chat-unread-badge");
+      if (!listEl || !badgeEl) return;
+
+      if (local.chatOpen) {
+        local.lastReadChatCount = messages.length;
+        badgeEl.classList.add("hidden");
+      } else {
+        const unread = Math.max(0, messages.length - local.lastReadChatCount);
+        if (unread > 0) {
+          badgeEl.textContent = unread > 99 ? "99+" : String(unread);
+          badgeEl.classList.remove("hidden");
+        } else {
+          badgeEl.classList.add("hidden");
+        }
+      }
+
+      if (messages.length === 0) {
+        listEl.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 px-4 py-10">
+            <span class="text-3xl mb-2">💬</span>
+            <p class="text-xs font-semibold text-slate-300">Chưa có tin nhắn nào</p>
+            <p class="text-[11px] text-slate-400 mt-1">Hãy bắt đầu thảo luận để tìm ra Hung thủ!</p>
+          </div>
+        `;
+        return;
+      }
+
+      const room = local.roomData;
+      listEl.innerHTML = messages.map(msg => {
+        const isMe = currentUser && msg.uid === currentUser.uid;
+        const isForensicSender = room && room.players.some(p => p.uid === msg.uid && p.role === "forensic");
+        const isHostSender = room && room.hostUid === msg.uid;
+        const roleTag = isForensicSender
+          ? `<span class="px-1.5 py-0.5 rounded bg-purple-700 text-white text-[9px] font-bold">⚖️ Pháp y</span>`
+          : (isHostSender ? `<span class="px-1.5 py-0.5 rounded bg-amber-700 text-amber-100 text-[9px] font-bold">👑 Chủ phòng</span>` : "");
+
+        return `
+          <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+            <div class="flex items-center gap-1.5 mb-1 px-1">
+              <span class="text-[11px] font-bold ${isMe ? 'text-amber-300' : 'text-sky-300'}">${escapeHtml(msg.name)}</span>
+              ${roleTag}
+              <span class="text-[10px] text-slate-400">${escapeHtml(msg.time || '')}</span>
+            </div>
+            <div class="max-w-[84%] px-3.5 py-2 rounded-2xl text-xs sm:text-sm leading-relaxed break-words shadow-sm ${
+              isMe
+                ? 'bg-sky-700 text-white rounded-tr-sm border border-sky-400/50'
+                : 'bg-[#181f33] text-[#f1f5f9] rounded-tl-sm border border-[#2a3552]'
+            }">
+              ${escapeHtml(msg.text)}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      requestAnimationFrame(() => {
+        listEl.scrollTop = listEl.scrollHeight;
+      });
+    }
+
+    async function sendChatMessage(customText = null) {
+      if (!currentUser || !local.roomCode || !local.roomData) return;
+      const inputEl = document.getElementById("input-chat-msg");
+      const text = (customText !== null ? customText : inputEl.value).trim();
+      if (!text) return;
+
+      const me = getMyPlayer();
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+      if (customText === null) inputEl.value = "";
+      audioCtx.play("click");
+      triggerVibrate(15);
+
+      try {
+        await updateDoc(getRoomRef(local.roomCode), {
+          chatMessages: arrayUnion({
+            id: Date.now() + "_" + Math.floor(Math.random() * 1000),
+            uid: currentUser.uid,
+            name: me ? me.name : (loadSavedPlayerName() || "Người chơi"),
+            text,
+            time: timeStr
+          })
+        });
+      } catch (err) {
+        console.error("Chat send error:", err);
+        showToast("Không gửi được tin nhắn, thử lại nhé!", "error");
+      }
+    }
+
+    function openChatDrawer() {
+      closeLogDrawer();
+      local.chatOpen = true;
+      document.getElementById("chat-backdrop").classList.remove("hidden");
+      document.getElementById("chat-drawer").classList.remove("hidden");
+      if (local.roomData) {
+        renderChatMessages(local.roomData.chatMessages || []);
+      }
+    }
+
+    function closeChatDrawer() {
+      local.chatOpen = false;
+      document.getElementById("chat-backdrop").classList.add("hidden");
+      document.getElementById("chat-drawer").classList.add("hidden");
+    }
+
+    /*************************************************************************
+     * 12. ĐIỀU TRA, LẬT KÈO NHÂN CHỨNG & KẾT THÚC
+     *************************************************************************/
+    function openAccusationModal(suspect) {
+      let pickedMeans = null;
+      let pickedClue = null;
+
+      function renderModal() {
+        openModal(`
+          <div>
+            <div class="text-center mb-4 pb-3 border-b border-white/10">
+              <p class="text-xs uppercase tracking-widest text-amber-400 font-bold">Phá Án Khẩn Cấp</p>
+              <h3 class="font-serif-title text-xl sm:text-2xl font-bold text-white mt-1">
+                Buộc tội <span class="text-rose-400">${suspect.name}</span>
+              </h3>
+              <p class="text-xs text-gray-400 mt-1">Chọn 1 Hung khí và 1 Vật chứng của ${suspect.name}</p>
+            </div>
+
+            <div class="space-y-4 mb-6">
+              <div>
+                <p class="text-xs font-extrabold uppercase text-rose-400 mb-2">1. Chọn 1 Hung Khí:</p>
+                <div class="grid grid-cols-2 gap-2">
+                  ${suspect.means.map(m => `
+                    <button data-pm="${m.name}" class="pm-btn flex items-center gap-2 p-3 rounded-2xl text-left border transition cursor-pointer ${
+                      pickedMeans === m.name ? 'bg-rose-600 text-white border-rose-200 shadow-lg' : 'bg-rose-950/45 text-rose-100 border-rose-500/40 hover:bg-rose-900/60'
+                    }">
+                      <span class="text-2xl shrink-0">${m.icon}</span>
+                      <span class="text-xs sm:text-sm font-bold leading-tight">${pickedMeans === m.name ? '✓ ' : ''}${m.name}</span>
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div>
+                <p class="text-xs font-extrabold uppercase text-sky-400 mb-2">2. Chọn 1 Vật Chứng:</p>
+                <div class="grid grid-cols-2 gap-2">
+                  ${suspect.clues.map(c => `
+                    <button data-pc="${c.name}" class="pc-btn flex items-center gap-2 p-3 rounded-2xl text-left border transition cursor-pointer ${
+                      pickedClue === c.name ? 'bg-sky-600 text-white border-sky-200 shadow-lg' : 'bg-sky-950/45 text-sky-100 border-sky-500/40 hover:bg-sky-900/60'
+                    }">
+                      <span class="text-2xl shrink-0">${c.icon}</span>
+                      <span class="text-xs sm:text-sm font-bold leading-tight">${pickedClue === c.name ? '✓ ' : ''}${c.name}</span>
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex gap-3">
+              <button id="btn-accuse-back" class="flex-1 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-gray-200 text-sm font-semibold cursor-pointer">
+                Chọn lại
+              </button>
+              <button
+                id="btn-accuse-confirm"
+                ${(!pickedMeans || !pickedClue) ? 'disabled' : ''}
+                class="flex-[1.5] py-3 rounded-xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white text-sm font-extrabold uppercase tracking-wide border border-amber-400/50 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                Xác nhận buộc tội
+              </button>
+            </div>
+          </div>
+        `);
+
+        document.querySelectorAll(".pm-btn").forEach(b => {
+          b.onclick = () => { audioCtx.play("click"); triggerVibrate(15); pickedMeans = b.dataset.pm; renderModal(); };
+        });
+        document.querySelectorAll(".pc-btn").forEach(b => {
+          b.onclick = () => { audioCtx.play("click"); triggerVibrate(15); pickedClue = b.dataset.pc; renderModal(); };
+        });
+        document.getElementById("btn-accuse-back").onclick = closeModal;
+        document.getElementById("btn-accuse-confirm").onclick = () => submitAccusationOnline(suspect, pickedMeans, pickedClue);
+      }
+      renderModal();
+    }
+
+    async function submitAccusationOnline(suspect, pickedMeans, pickedClue) {
+      const room = local.roomData;
+      const me = getMyPlayer();
+      if (!room || !me) return;
+
+      local.investigating = false;
+      document.getElementById("investigation-banner").classList.add("hidden");
+      closeModal();
+
+      const updatedPlayers = room.players.map(p =>
+        p.uid === me.uid ? { ...p, investigationsLeft: Math.max(0, p.investigationsLeft - 1) } : p
+      );
+
+      const isCorrect =
+        suspect.uid === room.solution.murdererUid &&
+        pickedMeans === room.solution.means.name &&
+        pickedClue === room.solution.clue.name;
+
+      if (isCorrect) {
+        const hasWitness = room.players.some(p => p.role === "witness");
+        if (hasWitness) {
+          await updateDoc(getRoomRef(room.code), {
+            players: updatedPlayers,
+            phase: "WITNESS_GUESS",
+            timerEndAt: null,
+            logs: [...(room.logs || []), `⚡ ${me.name} đã phá án chính xác! Bước vào pha Lật Kèo: Hung thủ đoán Nhân chứng!`]
+          });
+        } else {
+          await updateDoc(getRoomRef(room.code), {
+            players: updatedPlayers,
+            phase: "GAME_OVER",
+            timerEndAt: null,
+            winnerTeam: "good",
+            endReason: `${me.name} đã phá án chính xác và bắt gọn Hung thủ!`,
+            logs: [...(room.logs || []), `🏆 ${me.name} đã phá án chính xác! Phe Điều tra chiến thắng!`]
+          });
+        }
+      } else {
+        audioCtx.play("fail");
+        triggerVibrate([70, 40, 70]);
+        await updateDoc(getRoomRef(room.code), {
+          players: updatedPlayers,
+          logs: [...(room.logs || []), `❌ ${me.name} buộc tội ${suspect.name} (${pickedMeans} + ${pickedClue}) thất bại! Vai trò được giữ bí mật, trò chơi tiếp tục.`]
+        });
+      }
+    }
+
+    function openWitnessGuessModal() {
+      const room = local.roomData;
+      const me = getMyPlayer();
+      if (!room || !me) return;
+
+      const murderer = room.players.find(p => p.role === "murderer");
+      const candidates = room.players.filter(p => p.role !== "forensic" && p.role !== "murderer" && p.role !== "accomplice");
+
+      if (me.role === "murderer") {
+        openModal(`
+          <div class="text-center">
+            <div class="text-4xl mb-2">⚡</div>
+            <p class="text-xs uppercase tracking-widest text-amber-400 font-bold">Pha Lật Kèo Cuối Cùng</p>
+            <h3 class="font-serif-title text-2xl font-black text-rose-400 mt-1 mb-2">BẠN ĐÃ BỊ BẮT!</h3>
+            <p class="text-sm text-gray-300 mb-5">Hãy chọn đúng <strong>Nhân chứng</strong> để thủ tiêu và lật kèo chiến thắng:</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${candidates.map(c => `
+                <button data-gw="${c.uid}" class="btn-gw py-3 px-3 rounded-xl bg-zinc-900 hover:bg-rose-900/60 border border-amber-500/40 text-white font-bold text-sm cursor-pointer">
+                  🎯 ${c.name}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `);
+        document.querySelectorAll(".btn-gw").forEach(btn => {
+          btn.onclick = async () => {
+            const picked = room.players.find(p => p.uid === btn.dataset.gw);
+            const hit = picked && picked.role === "witness";
+            await updateDoc(getRoomRef(room.code), {
+              phase: "GAME_OVER",
+              winnerTeam: hit ? "evil" : "good",
+              endReason: hit
+                ? `LẬT KÈO NGOẠN MỤC! Hung thủ ${murderer.name} đã chỉ đúng Nhân chứng (${picked.name})!`
+                : `Hung thủ ${murderer.name} đoán sai Nhân chứng! Phe Điều tra bảo vệ thành công nhân chứng và chiến thắng!`,
+              logs: [...(room.logs || []), hit ? `🩸 Hung thủ đoán trúng Nhân chứng và lật kèo thắng!` : `🏆 Hung thủ đoán sai Nhân chứng! Phe Điều tra thắng!`]
+            });
+          };
+        });
+      } else {
+        openModal(`
+          <div class="text-center py-4">
+            <div class="text-4xl mb-3">⚡</div>
+            <h3 class="font-serif-title text-2xl font-black text-amber-300 mb-2">PHA LẬT KÈO NHÂN CHỨNG</h3>
+            <p class="text-sm text-gray-300">
+              Phe Điều tra đã bắt được Hung thủ (<strong class="text-rose-400">${murderer ? murderer.name : ''}</strong>) nhưng ván này có Nhân chứng!<br/>
+              Đang chờ Hung thủ chọn 1 người để đoán Nhân chứng...
+            </p>
+          </div>
+        `);
+      }
+    }
+
+    function openGameOverModal() {
+      const room = local.roomData;
+      if (!room) return;
+      const goodWin = room.winnerTeam === "good";
+      audioCtx.play(goodWin ? "win" : "fail");
+      const murderer = room.players.find(p => p.uid === room.solution.murdererUid);
+
+      openModal(`
+        <div class="text-center">
+          <div class="w-16 h-16 mx-auto mb-3 rounded-full flex items-center justify-center text-3xl ${
+            goodWin ? 'bg-emerald-900/60 border border-emerald-400/60' : 'bg-rose-900/60 border border-rose-400/60'
+          }">
+            ${goodWin ? '🏆' : '🩸'}
+          </div>
+          <h3 class="font-serif-title text-2xl sm:text-3xl font-black mb-2 ${goodWin ? 'text-emerald-300' : 'text-rose-400'}">
+            ${goodWin ? 'PHE ĐIỀU TRA CHIẾN THẮNG!' : 'PHE HUNG THỦ CHIẾN THẮNG!'}
+          </h3>
+          <p class="text-sm text-gray-300 mb-5">${room.endReason || ''}</p>
+
+          <div class="bg-zinc-900 border border-amber-500/35 rounded-2xl p-4 mb-4 text-left space-y-2.5">
+            <p class="text-xs uppercase tracking-wider text-amber-400 font-bold border-b border-white/10 pb-1">Đáp Án Vụ Án</p>
+            <p class="text-sm">🔪 Hung thủ: <strong class="text-rose-400">${murderer ? murderer.name : ''}</strong></p>
+            ${room.solution.means && room.solution.clue ? `
+              <div class="grid grid-cols-2 gap-2">
+                <div class="flex items-center gap-2 p-2 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs font-bold text-white">
+                  <span class="text-xl">${room.solution.means.icon}</span><span>${room.solution.means.name}</span>
+                </div>
+                <div class="flex items-center gap-2 p-2 rounded-xl bg-sky-950/60 border border-sky-500/40 text-xs font-bold text-white">
+                  <span class="text-xl">${room.solution.clue.icon}</span><span>${room.solution.clue.name}</span>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="bg-zinc-900/70 border border-white/10 rounded-2xl p-3.5 mb-5 text-left">
+            <p class="text-xs uppercase tracking-wider text-gray-400 font-bold mb-2">Toàn Bộ Vai Trò</p>
+            <div class="grid grid-cols-2 gap-1.5 text-xs">
+              ${room.players.map(p => {
+                const m = ROLE_META[p.role] || ROLE_META.investigator;
+                return `
+                  <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/5">
+                    <span class="font-semibold text-gray-200 truncate">${p.name}</span>
+                    <span class="font-bold shrink-0 ml-1 ${m.team === 'evil' ? 'text-rose-400' : 'text-amber-300'}">${m.icon} ${m.label}</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+
+          ${isHost() ? `
+            <div class="flex gap-3">
+              <button id="btn-end-to-lobby" class="flex-1 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-gray-200 text-sm font-semibold cursor-pointer">
+                Về phòng chờ
+              </button>
+              <button id="btn-end-new-game" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white text-sm font-bold cursor-pointer">
+                Chơi ván mới
+              </button>
+            </div>
+          ` : `
+            <p class="text-xs text-amber-300 font-semibold">⏳ Đang chờ Chủ phòng bắt đầu ván mới hoặc quay về phòng chờ...</p>
+          `}
+        </div>
+      `);
+
+      const toLobbyBtn = document.getElementById("btn-end-to-lobby");
+      const newGameBtn = document.getElementById("btn-end-new-game");
+      if (toLobbyBtn) {
+        toLobbyBtn.onclick = async () => {
+          closeModal();
+          await updateDoc(getRoomRef(room.code), { phase: "LOBBY", timerEndAt: null });
+        };
+      }
+      if (newGameBtn) {
+        newGameBtn.onclick = async () => {
+          closeModal();
+          await startGameFromLobby();
+        };
+      }
+    }
+
+    function openZoomCardsModal(p) {
+      openModal(`
+        <div>
+          <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
+            <h3 class="font-serif-title text-xl font-bold text-white">Bài Của ${p.name}</h3>
+            <button id="close-zoom-x" class="text-gray-400 hover:text-white text-lg font-bold cursor-pointer">✕</button>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <p class="text-xs font-extrabold uppercase text-rose-400 mb-2">🩸 4 Hung Khí</p>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${p.means.map(m => `
+                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-rose-950/55 border border-rose-500/45 text-center">
+                    <span class="text-3xl">${m.icon}</span>
+                    <span class="text-xs sm:text-sm font-bold text-rose-100">${m.name}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+            <div>
+              <p class="text-xs font-extrabold uppercase text-sky-400 mb-2">🔹 4 Vật Chứng</p>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${p.clues.map(c => `
+                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-sky-950/55 border border-sky-500/45 text-center">
+                    <span class="text-3xl">${c.icon}</span>
+                    <span class="text-xs sm:text-sm font-bold text-sky-100">${c.name}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+          <button id="close-zoom-btn" class="mt-5 w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-semibold cursor-pointer">Đóng</button>
+        </div>
+      `);
+      document.getElementById("close-zoom-x").onclick = closeModal;
+      document.getElementById("close-zoom-btn").onclick = closeModal;
+    }
+
+    /*************************************************************************
+     * 13. GẮN SỰ KIỆN TOÀN CỤC & KHỞI CHẠY
+     *************************************************************************/
+    window.addEventListener("DOMContentLoaded", () => {
+      // Khôi phục tên người chơi đã lưu ngay khi mở trang
+      const savedName = loadSavedPlayerName();
+      const nameInputEl = document.getElementById("input-player-name");
+      if (savedName && nameInputEl) {
+        nameInputEl.value = savedName;
+      }
+      if (nameInputEl) {
+        nameInputEl.addEventListener("input", (e) => {
+          savePlayerName(e.target.value);
+        });
+      }
+
+      initFirebaseAuth();
+
+      document.getElementById("btn-go-lobby").onclick = () => {
+        audioCtx.play("click");
+        triggerVibrate(20);
+        switchScene("scene-lobby");
+      };
+      document.getElementById("btn-lobby-back-start").onclick = () => switchScene("scene-start");
+      document.getElementById("btn-create-room").onclick = createRoom;
+      document.getElementById("btn-join-room").onclick = joinRoom;
+      document.getElementById("btn-leave-room").onclick = leaveRoom;
+      document.getElementById("btn-game-leave").onclick = leaveRoom;
+      document.getElementById("btn-copy-code").onclick = () => {
+        if (local.roomCode) copyTextFallback(local.roomCode);
+      };
+
+      document.getElementById("btn-lobby-add-bot").onclick = addBotToLobby;
+      document.querySelectorAll(".cfg-toggle").forEach(cb => {
+        cb.addEventListener("change", updateLobbySettings);
+      });
+      document.getElementById("btn-host-start-game").onclick = startGameFromLobby;
+
+      document.getElementById("btn-forensic-start-round").onclick = forensicStartNextRoundOnline;
+      document.getElementById("btn-host-skip-timer").onclick = handleRoundTimeoutOnline;
+
+      document.getElementById("btn-toggle-secret-panel").onclick = () => {
+        local.secretPanelHidden = !local.secretPanelHidden;
+        renderGameScene();
+      };
+
+      document.getElementById("btn-cancel-investigation").onclick = () => {
+        local.investigating = false;
+        document.getElementById("investigation-banner").classList.add("hidden");
+        renderPlayersGridOnline();
+      };
+
+      document.getElementById("btn-my-role-peek").onclick = () => {
+        const me = getMyPlayer();
+        if (!me || !local.roomData) return;
+        const meta = ROLE_META[me.role] || ROLE_META.investigator;
+        openModal(`
+          <div class="text-center">
+            <div class="text-4xl mb-2">${meta.icon}</div>
+            <p class="text-xs uppercase text-amber-400 font-bold mb-1">Vai trò bí mật của bạn</p>
+            <h3 class="font-serif-title text-3xl font-black text-white mb-4">${meta.label.toUpperCase()}</h3>
+            <div class="bg-zinc-900 border border-white/10 rounded-2xl p-4 text-sm text-gray-200 mb-5 leading-relaxed">
+              ${getRoleSecretDescription(me, local.roomData)}
+            </div>
+            <button id="btn-close-my-role" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm cursor-pointer">Đóng</button>
+          </div>
+        `);
+        document.getElementById("btn-close-my-role").onclick = closeModal;
+      };
+
+      document.getElementById("btn-toggle-log").onclick = () => {
+        if (document.getElementById("log-drawer").classList.contains("hidden")) {
+          openLogDrawer();
+        } else {
+          closeLogDrawer();
+        }
+      };
+      document.getElementById("btn-close-log").onclick = closeLogDrawer;
+      document.getElementById("log-backdrop").onclick = closeLogDrawer;
+
+      document.getElementById("btn-toggle-chat").onclick = () => {
+        if (local.chatOpen) closeChatDrawer();
+        else openChatDrawer();
+      };
+      document.getElementById("btn-close-chat").onclick = closeChatDrawer;
+      document.getElementById("chat-backdrop").onclick = closeChatDrawer;
+
+      document.getElementById("btn-send-chat").onclick = () => sendChatMessage();
+      document.getElementById("input-chat-msg").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          sendChatMessage();
+        }
+      });
+      document.querySelectorAll(".btn-quick-chat").forEach(btn => {
+        btn.onclick = () => sendChatMessage(btn.dataset.quickMsg);
+      });
+
+      document.getElementById("btn-toggle-sound").onclick = (e) => {
+        audioCtx.enabled = !audioCtx.enabled;
+        e.target.textContent = audioCtx.enabled ? "🔊" : "🔇";
+      };
+    });
+  </script>
+</body>
+</html>
